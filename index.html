@@ -94,6 +94,18 @@ summary{cursor:pointer;color:var(--mute);font-size:15px;min-height:36px;display:
 .disp.tt{border-top:1px solid var(--line);padding-top:10px}
 .seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
 nav.toptabs{display:none}
+.seg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 14px}
+.seg4 .mb{font-size:13px;min-height:44px;padding:0 4px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:10px}
+.mob-only{display:block}
+@media(min-width:900px){.mob-only{display:none}}
+.split.dark{background:var(--line);margin-top:12px}
+.legend.dk{color:var(--mute)}
+.drow{display:grid;grid-template-columns:64px minmax(0,1fr) 96px;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.drow .t{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.drow .t i{display:block;height:100%;background:var(--red);border-radius:7px}
+.drow .num{text-align:right;font-size:14px}
+@media(max-width:520px){.seg4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:900px){nav.toptabs{display:flex;gap:8px;margin-bottom:16px}nav.toptabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif;min-height:42px;padding:0 18px;border-radius:21px;cursor:pointer}nav.toptabs button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}}
 .steps{margin:0 0 12px;padding-left:20px}
 .steps li{margin:4px 0}
@@ -136,7 +148,7 @@ async function conTiempo(p,que){
 }
 
 let S={user:null,neg:null,rol:null,miembros:[],productos:[],costos:{},stock:{},ventas:[],tab:'vender',ptab:'lista',
-  ticket:[],entry:0,medio:'efectivo',q:'',live:false,authMode:'entrar',msg:'',err:'',imp:null,impMsg:'',impErr:false,counting:false,open:'',movs:[],cierres:[],ini:'',cnt:'',mpApp:'',mvTipo:'compra',mimp:null,mimpMsg:'',mimpErr:false};
+  ticket:[],entry:0,medio:'efectivo',q:'',live:false,authMode:'entrar',msg:'',err:'',imp:null,impMsg:'',impErr:false,counting:false,open:'',movs:[],cierres:[],ini:'',cnt:'',mpApp:'',mvTipo:'compra',mimp:null,mimpMsg:'',mimpErr:false,provs:[],saldos:{},dias:[],top:[],per:'semana',pvimp:null,pvMsg:'',pvErr:false,mvProv:'',pq:''};
 let chan=null;
 const SEL_V='id,user_id,monto,medio,detalle,creado,venta_items(producto_id,nombre,cantidad,precio)';
 
@@ -148,12 +160,12 @@ async function cargarNegocio(){
   if(!m){S.neg=null;return}
   S.neg=m.negocios;S.rol=m.rol;
   try{S.ini=localStorage.getItem(iniKey())||''}catch(e){}
-  await Promise.all([cargarMiembros(),cargarProductos(),cargarVentas(),cargarStock(),cargarCaja()]);
+  await Promise.all([cargarMiembros(),cargarProductos(),cargarVentas(),cargarStock(),cargarCaja(),cargarProveedores()]);
   suscribir();
 }
 async function cargarMiembros(){const {data}=await sb.from('miembros').select('user_id,nombre,rol').eq('negocio_id',S.neg.id).order('creado');S.miembros=data||[]}
 async function cargarProductos(){
-  const {data}=await sb.from('productos').select('id,nombre,unidad,precio,minimo,activo').eq('negocio_id',S.neg.id).eq('activo',true).order('nombre');
+  const {data}=await sb.from('productos').select('id,nombre,unidad,precio,minimo,activo,proveedor_id').eq('negocio_id',S.neg.id).eq('activo',true).order('nombre');
   S.productos=data||[];
   if(S.rol==='dueno'){const {data:c}=await sb.from('productos_costo').select('producto_id,costo').eq('negocio_id',S.neg.id);S.costos={};(c||[]).forEach(x=>S.costos[x.producto_id]=+x.costo)}
 }
@@ -168,10 +180,30 @@ async function cargarStock(){
 const iniKey=()=>'mostrador-ini-'+(S.neg?.id||'')+'-'+hoy0().toISOString().slice(0,10);
 async function cargarCaja(){
   const [m,c]=await Promise.all([
-    sb.from('movimientos').select('id,user_id,tipo,detalle,monto,pagado_con,creado').eq('negocio_id',S.neg.id).gte('creado',hoy0().toISOString()).order('creado',{ascending:false}),
+    sb.from('movimientos').select('id,user_id,tipo,detalle,monto,pagado_con,proveedor_id,creado').eq('negocio_id',S.neg.id).gte('creado',hoy0().toISOString()).order('creado',{ascending:false}),
     sb.from('cierres').select('*').eq('negocio_id',S.neg.id).gte('creado',new Date(Date.now()-14*864e5).toISOString()).order('creado',{ascending:false})]);
   if(!m.error)S.movs=m.data||[];if(!c.error)S.cierres=c.data||[];
 }
+async function cargarProveedores(){
+  const {data}=await sb.from('proveedores').select('id,nombre,rubro,telefono,dias').eq('negocio_id',S.neg.id).eq('activo',true).order('nombre');
+  S.provs=data||[];
+  if(S.rol==='dueno'){const {data:s}=await sb.rpc('saldos_proveedores',{p_negocio:S.neg.id});S.saldos={};(s||[]).forEach(x=>S.saldos[x.proveedor_id]={deuda:+x.deuda,ult:x.ultimo_mov})}
+}
+const isoDia=d=>{const x=new Date(d);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};
+function rango(per){const h=new Date();h.setHours(12,0,0,0);const a=new Date(h);
+  if(per==='semana')a.setDate(a.getDate()-6);
+  else if(per==='mes')a.setDate(1);
+  else if(per==='30')a.setDate(a.getDate()-29);
+  else if(per==='mespas'){a.setDate(1);a.setMonth(a.getMonth()-1);const b=new Date(h);b.setDate(0);return [isoDia(a),isoDia(b)]}
+  return [isoDia(a),isoDia(h)]}
+async function cargarResumen(){
+  if(S.rol!=='dueno')return;
+  const h=new Date();const desde=new Date(h.getFullYear(),h.getMonth()-5,1,12);
+  const [d,tp]=await Promise.all([sb.rpc('resumen_diario',{p_negocio:S.neg.id,p_desde:isoDia(desde),p_hasta:isoDia(h)}),sb.rpc('top_productos',{p_negocio:S.neg.id,p_desde:rango(S.per)[0],p_hasta:rango(S.per)[1]})]);
+  if(!d.error)S.dias=(d.data||[]).map(x=>{const o={dia:x.dia};Object.keys(x).forEach(k=>{if(k!=='dia')o[k]=+x[k]});return o});
+  if(!tp.error)S.top=tp.data||[];
+}
+const provName=id=>S.provs.find(p=>p.id===id)?.nombre||'';
 async function traerVenta(id){const {data}=await sb.from('ventas').select(SEL_V).eq('id',id).single();return data}
 function suscribir(){
   if(chan)sb.removeChannel(chan);
@@ -182,7 +214,8 @@ function suscribir(){
         if(v.user_id!==S.user.id)toast(`Nueva venta: ${fmt(v.monto)} · ${quien(v.user_id)}`);
         cargarStock().then(()=>render(true));render(true)}
       if(p.eventType==='DELETE'){S.ventas=S.ventas.filter(v=>v.id!==p.old.id);render(true)}})
-    .on('postgres_changes',{event:'*',schema:'public',table:'movimientos',filter:'negocio_id=eq.'+S.neg.id},()=>{cargarCaja().then(()=>render(true))})
+    .on('postgres_changes',{event:'*',schema:'public',table:'movimientos',filter:'negocio_id=eq.'+S.neg.id},()=>{Promise.all([cargarCaja(),cargarProveedores()]).then(()=>render(true))})
+    .on('postgres_changes',{event:'*',schema:'public',table:'proveedores',filter:'negocio_id=eq.'+S.neg.id},()=>{cargarProveedores().then(()=>render(true))})
     .on('postgres_changes',{event:'*',schema:'public',table:'cierres',filter:'negocio_id=eq.'+S.neg.id},p=>{if(p.eventType==='INSERT'&&p.new.user_id!==S.user.id)toast(`${quien(p.new.user_id)} cerró la caja`);cargarCaja().then(()=>render(true))})
     .on('postgres_changes',{event:'*',schema:'public',table:'productos',filter:'negocio_id=eq.'+S.neg.id},()=>{cargarProductos().then(()=>render(true))})
     .subscribe(st=>{S.live=st==='SUBSCRIBED';const l=document.getElementById('live');if(l){l.classList.toggle('off',!S.live);l.textContent=S.live?'En vivo':'Conectando…'}});
@@ -196,7 +229,7 @@ function header(){
   const v=S.ventas,tot=v.reduce((a,x)=>a+ +x.monto,0),o={};Object.keys(MED).forEach(k=>o[k]=0);v.forEach(x=>o[x.medio]+= +x.monto);
   const yo=S.miembros.find(m=>m.user_id===S.user.id);
   return `<header class="awn"><div class="top"><div class="brand">Mostrador<span class="live ${S.live?'':'off'}" id="live">${S.live?'En vivo':'Conectando…'}</span></div>
-  <div class="who">${esc(S.neg.nombre)}<br>${esc(yo?.nombre||S.user.email)} · ${S.rol==='dueno'?'Dueño':'Empleado'}<button id="salir">Salir</button></div></div>
+  <div class="who">${esc(S.neg.nombre)}<br>${esc(yo?.nombre||S.user.email)} · ${S.rol==='dueno'?'Dueño':'Empleado'}${S.rol==='dueno'?'<button data-tab="equipo">Equipo</button>':''}<button id="salir">Salir</button></div></div>
   <div class="hero"><div class="tot">${fmt(tot)}</div><div class="sub">${S.rol==='dueno'?'vendido hoy por todo el negocio':'tus ventas de hoy'} · ${v.length} ventas</div>
   <div class="split">${Object.keys(MED).map(k=>`<i style="width:${tot?o[k]/tot*100:0}%;background:${MED[k].c}"></i>`).join('')}</div>
   <div class="legend">${Object.keys(MED).map(k=>`<span><span class="dot" style="background:${MED[k].c}"></span>${MED[k].n} <b>${fmt(o[k])}</b></span>`).join('')}</div></div></header>`;
@@ -244,7 +277,7 @@ function caja(){
   const salEf=sum(S.movs,m=>m.pagado_con==='efectivo'),ini=num(S.ini),esp=ini+vEf-salEf;
   const cnt=S.cnt===''?null:num(S.cnt),dif=cnt==null?null:cnt-esp,mpa=S.mpApp===''?null:num(S.mpApp),dmp=mpa==null?null:mpa-vMp;
   const ver=(x,que)=>x==null?'':Math.abs(x)<1?`<div class="ok">${que} cierra justo.</div>`:`<div class="err">${x<0?'Faltan':'Sobran'} ${fmt(Math.abs(x))}${que==='La caja'?' en la caja':' en Mercado Pago'}.</div>`;
-  const tl={compra:'Compra',gasto:'Gasto',merma:'Merma'},pl={efectivo:'Efectivo',mercadopago:'Mercado Pago',transferencia:'Transferencia'};
+  const tl={compra:'Compra',gasto:'Gasto',merma:'Merma',pago:'Pago a proveedor'},pl={efectivo:'Efectivo',mercadopago:'Mercado Pago',transferencia:'Transferencia'},plx={...pl,cuenta:'A cuenta'};
   return `<div class="card"><h2>Cierre de caja</h2><p class="hint">Al final del turno: contá el efectivo del cajón y comparalo con lo registrado${d?'':' (tus ventas)'}.</p>
   <div class="row2"><div><label for="ci-ini">Efectivo al abrir</label><input id="ci-ini" inputmode="numeric" value="${esc(S.ini)}" placeholder="0"></div><div><label for="ci-cnt">Efectivo contado</label><input id="ci-cnt" inputmode="numeric" value="${esc(S.cnt)}" placeholder="Contá el cajón"></div></div>
   <div class="kv" style="margin-top:10px"><span>Ventas en efectivo</span><span class="num">+ ${fmt(vEf)}</span></div>
@@ -255,11 +288,12 @@ function caja(){
   <label for="ci-nota">Nota (opcional)</label><input id="ci-nota" placeholder="Ej.: faltante por vuelto mal dado">
   <button class="btn red" id="ci-ok" style="margin-top:12px" ${cnt==null?'disabled':''}>Guardar cierre</button></div>
   <div class="card"><h2>Compras, gastos y merma</h2><p class="hint">La merma es la mercadería que se tira: también es plata.</p>
-  <div class="row2"><div><label for="mv-t">Tipo</label><select id="mv-t">${Object.keys(tl).map(k=>`<option value="${k}" ${S.mvTipo===k?'selected':''}>${tl[k]}</option>`).join('')}</select></div><div><label for="mv-m">Monto</label><input id="mv-m" inputmode="numeric" placeholder="0"></div></div>
+  <div class="row2"><div><label for="mv-t">Tipo</label><select id="mv-t">${['compra','gasto','merma'].map(k=>`<option value="${k}" ${S.mvTipo===k?'selected':''}>${tl[k]}</option>`).join('')}</select></div><div><label for="mv-m">Monto</label><input id="mv-m" inputmode="numeric" placeholder="0"></div></div>
   <label for="mv-d">Detalle</label><input id="mv-d" placeholder="Ej.: cajón de tomate">
-  ${S.mvTipo==='merma'?'':`<label for="mv-p">Pagado con</label><select id="mv-p">${Object.keys(pl).map(k=>`<option value="${k}">${pl[k]}</option>`).join('')}</select>`}
+  ${S.mvTipo==='merma'?'':`<div class="row2"><div><label for="mv-pv">Proveedor (opcional)</label><select id="mv-pv"><option value="">Sin proveedor</option>${S.provs.map(p=>`<option value="${p.id}" ${S.mvProv===p.id?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select></div>
+  <div><label for="mv-p">Pagado con</label><select id="mv-p">${Object.keys(pl).map(k=>`<option value="${k}">${pl[k]}</option>`).join('')}${S.mvTipo==='compra'&&S.mvProv?'<option value="cuenta">A cuenta (le debo)</option>':''}</select></div></div>`}
   <button class="btn" id="mv-ok" style="margin-top:12px">Agregar</button>
-  <ul class="list" style="margin-top:10px">${S.movs.map(m=>`<li><div><div>${esc(m.detalle||tl[m.tipo])}</div><div class="m">${hm(m.creado)} · ${tl[m.tipo]}${m.pagado_con?' · '+pl[m.pagado_con]:''}${d?' · '+esc(quien(m.user_id)):''}</div></div><div style="text-align:right"><div class="num">${fmt(m.monto)}</div>${d?`<button class="x" data-delmv="${m.id}">Quitar</button>`:''}</div></li>`).join('')||'<li class="m">Sin movimientos hoy.</li>'}</ul></div>
+  <ul class="list" style="margin-top:10px">${S.movs.map(m=>`<li><div><div>${esc(m.detalle||tl[m.tipo])}</div><div class="m">${hm(m.creado)} · ${tl[m.tipo]}${m.proveedor_id?' · '+esc(provName(m.proveedor_id)):''}${m.pagado_con?' · '+plx[m.pagado_con]:''}${d?' · '+esc(quien(m.user_id)):''}</div></div><div style="text-align:right"><div class="num">${fmt(m.monto)}</div>${d?`<button class="x" data-delmv="${m.id}">Quitar</button>`:''}</div></li>`).join('')||'<li class="m">Sin movimientos hoy.</li>'}</ul></div>
   <details class="card" ${S.mimp||S.mimpMsg?'open':''}><summary style="color:var(--ink);font-weight:600">Cargar compras, gastos y merma desde Excel</summary>
   <p class="hint" style="margin-top:8px">Subí un .xlsx o .csv. Títulos en la primera fila: <b>Monto</b> (obligatoria) y, si las tenés, <b>Fecha, Tipo</b> (compra, gasto o merma), <b>Detalle</b> y <b>Pagado con</b>.</p>
   <input type="file" id="mv-f" accept=".xlsx,.csv,.txt">${S.mimpMsg?`<div class="${S.mimpErr?'err':'ok'}">${esc(S.mimpMsg)}</div>`:''}
@@ -268,9 +302,55 @@ function caja(){
   <div class="row2" style="margin-top:10px"><button class="btn sec" id="mvi-no">Cancelar</button><button class="btn red" id="mvi-ok">Importar</button></div>`:''}</details>
   <div class="card"><h3>Cierres de los últimos 14 días</h3><ul class="list">${S.cierres.map(c=>{const df=+c.diferencia;return `<li><div><div>${new Date(c.creado).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'})} · ${hm(c.creado)}</div><div class="m">${d?esc(quien(c.user_id))+' · ':''}esperado ${fmt(c.esperado)} · contado ${fmt(c.contado)}${c.nota?' · '+esc(c.nota):''}</div></div><span class="tag ${Math.abs(df)<1?'ok':'bad'}">${Math.abs(df)<1?'Justo':(df<0?'Faltan ':'Sobran ')+fmt(Math.abs(df))}</span></li>`}).join('')||'<li class="m">Todavía no hay cierres guardados.</li>'}</ul></div>`;
 }
+function proveedores(){
+  const tot=S.provs.reduce((s,p)=>s+Math.max(0,S.saldos[p.id]?.deuda||0),0);
+  return `<div class="card"><h2>Proveedores</h2><p class="hint">Lo que les debés sale de las compras "a cuenta" que cargás en Caja, menos los pagos.</p>
+  <div class="kv"><span>Les debés en total</span><span class="big" style="color:${tot>0?'var(--red)':'var(--ef)'}">${fmt(tot)}</span></div></div>
+  <details class="card"><summary style="color:var(--ink);font-weight:600">+ Agregar proveedor</summary>
+  <label for="pv-n">Nombre</label><input id="pv-n" placeholder="Ej.: Distribuidora del Litoral">
+  <div class="row2"><div><label for="pv-r">Qué te trae</label><input id="pv-r" placeholder="Almacén y bebidas"></div><div><label for="pv-d">Cuándo pasa</label><input id="pv-d" placeholder="Martes"></div></div>
+  <label for="pv-t">Teléfono</label><input id="pv-t" inputmode="tel" placeholder="342 555-0000">
+  <button class="btn" id="pv-ok" style="margin-top:12px">Guardar proveedor</button></details>
+  <details class="card" ${S.pvimp||S.pvMsg?'open':''}><summary style="color:var(--ink);font-weight:600">Cargar proveedores desde Excel</summary>
+  <p class="hint" style="margin-top:8px">Títulos en la primera fila: <b>Proveedor</b> (obligatoria) y, si las tenés, <b>Rubro, Teléfono, Días</b> y <b>Deuda</b> (lo que le debés hoy).</p>
+  <input type="file" id="pv-f" accept=".xlsx,.csv,.txt">${S.pvMsg?`<div class="${S.pvErr?'err':'ok'}">${esc(S.pvMsg)}</div>`:''}
+  ${S.pvimp?`<p style="margin:12px 0 6px">Encontré <b>${S.pvimp.length} proveedores</b>.</p><div style="overflow-x:auto"><table class="tb"><tr><th>Proveedor</th><th>Rubro</th><th>Deuda</th></tr>${S.pvimp.slice(0,6).map(i=>`<tr><td>${esc(i.nombre)}</td><td>${esc(i.rubro)}</td><td>${i.deuda>0?fmt(i.deuda):'—'}</td></tr>`).join('')}</table></div>
+  <div class="row2" style="margin-top:10px"><button class="btn sec" id="pvi-no">Cancelar</button><button class="btn red" id="pvi-ok">Importar</button></div>`:''}</details>
+  <div class="card"><ul class="list">${S.provs.map(p=>{const s=S.saldos[p.id]?.deuda||0,n=S.productos.filter(x=>x.proveedor_id===p.id).length;
+    return `<li style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><div><div>${esc(p.nombre)}</div><div class="m">${esc(p.rubro||'')}${p.dias?' · pasa '+esc(p.dias):''}</div><div class="m">${p.telefono?esc(p.telefono)+' · ':''}${n} ${n===1?'producto':'productos'}</div></div><div class="num" style="color:${s>0?'var(--red)':'var(--ef)'}">${fmt(s)}</div></div>
+    ${S.open==='pv'+p.id?`<div class="row2" style="margin-top:8px"><div><label>Monto</label><input id="pm-${p.id}" inputmode="numeric" placeholder="0"></div><div><label>Pagado con</label><select id="pp-${p.id}"><option value="efectivo">Efectivo</option><option value="mercadopago">Mercado Pago</option><option value="transferencia">Transferencia</option></select></div></div>
+      <div class="row2" style="margin-top:8px"><button class="btn sm" data-pvpay="${p.id}">Registrar pago</button><button class="btn sm sec" data-pvcc="${p.id}">Compra a cuenta</button></div>
+      <div style="display:flex;justify-content:space-between;margin-top:6px"><button class="x" data-open="">Cerrar</button><button class="x" data-pvdel="${p.id}">Eliminar proveedor</button></div>`
+      :`<button class="x" data-open="pv${p.id}">Registrar pago o compra a cuenta</button>`}</li>`}).join('')||'<li class="m">Todavía no cargaste proveedores.</li>'}</ul></div>`;
+}
+function resumen(){
+  const [desde,hasta]=rango(S.per),rows=S.dias.filter(x=>x.dia>=desde&&x.dia<=hasta);
+  const sm=k=>rows.reduce((s,x)=>s+(x[k]||0),0);
+  const v=sm('ventas'),n=sm('tickets'),vc=sm('ventas_con_costo'),cv=sm('costo_vendido'),mb=vc-cv,ga=sm('gastos'),me=sm('merma'),co=sm('compras'),res=mb-ga-me,cob=v?Math.round(vc/v*100):0;
+  const med=[['efectivo','var(--ef)','Efectivo'],['mercadopago','var(--mp)','Mercado Pago'],['transferencia','var(--tr)','Transferencia'],['fiado','var(--fi)','Fiado']];
+  const max=Math.max(1,...rows.map(x=>x.ventas));
+  const meses={};S.dias.forEach(x=>{const k=x.dia.slice(0,7);const m=meses[k]=meses[k]||{v:0,mb:0,gm:0};m.v+=x.ventas;m.mb+=x.ventas_con_costo-x.costo_vendido;m.gm+=x.gastos+x.merma});
+  const mk=Object.keys(meses).sort().reverse();
+  const nomMes=k=>new Date(+k.slice(0,4),+k.slice(5,7)-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+  const pers=[['semana','7 días'],['mes','Este mes'],['mespas','Mes pasado'],['30','30 días']];
+  return `<div class="mob-only">${panel()}</div>
+  <div class="card"><h2>Resumen</h2><div class="seg4">${pers.map(([k,t])=>`<button class="mb" style="--c:var(--red)" data-per="${k}" aria-pressed="${S.per===k}">${t}</button>`).join('')}</div>
+  ${S.dias.length?`<div class="kpis"><div><div class="m">Vendido</div><div class="big">${fmt(v)}</div><div class="m">${n} ventas · ticket promedio ${fmt(n?v/n:0)}</div></div>
+  <div><div class="m">Resultado estimado</div><div class="big" style="color:${res>=0?'var(--ef)':'var(--red)'}">${fmt(res)}</div><div class="m">margen bruto − gastos − merma</div></div></div>
+  <div class="kv"><span>Margen bruto (ventas − costo de lo vendido)</span><span class="num">${fmt(mb)}</span></div>
+  <div class="kv"><span>Gastos</span><span class="num">− ${fmt(ga)}</span></div>
+  <div class="kv"><span>Merma</span><span class="num" style="color:var(--red)">− ${fmt(me)}</span></div>
+  <div class="kv"><span>Compras de mercadería</span><span class="num">${fmt(co)}</span></div>
+  <p class="m">El margen se calcula con los productos que tienen costo cargado (${cob}% de lo vendido). Las compras no se restan: pasan a ser stock.</p>
+  <div class="split dark">${med.map(([k,c])=>`<i style="width:${v?sm(k)/v*100:0}%;background:${c}"></i>`).join('')}</div>
+  <div class="legend dk">${med.map(([k,c,t])=>`<span><span class="dot" style="background:${c};border-color:${c}"></span>${t} <b>${fmt(sm(k))}</b></span>`).join('')}</div>`:'<p class="m">Cargando…</p>'}</div>
+  ${rows.length?`<div class="card"><h3>Ventas por día</h3>${rows.slice().reverse().map(x=>`<div class="drow"><span>${new Date(x.dia+'T12:00').toLocaleDateString('es-AR',{weekday:'short',day:'numeric'})}</span><div class="t"><i style="width:${x.ventas/max*100}%"></i></div><span class="num">${fmt(x.ventas)}</span></div>`).join('')}</div>`:''}
+  <div class="card"><h3>Más vendidos del período</h3>${S.top.length?`<div style="overflow-x:auto"><table class="tb"><tr><th>Producto</th><th>Cant.</th><th>Vendido</th><th>Ganancia</th></tr>${S.top.map(x=>`<tr><td>${esc(x.nombre)}</td><td>${qf(+x.cantidad)}</td><td>${fmt(x.total)}</td><td>${x.ganancia==null?'—':fmt(x.ganancia)}</td></tr>`).join('')}</table></div>`:'<p class="m">Sin ventas con productos en este período.</p>'}</div>
+  <div class="card"><h3>Mes a mes</h3><div style="overflow-x:auto"><table class="tb"><tr><th>Mes</th><th>Ventas</th><th>Margen bruto</th><th>Gastos y merma</th><th>Resultado</th></tr>${mk.map(k=>{const m=meses[k],r=m.mb-m.gm;return `<tr><td>${nomMes(k)}</td><td>${fmt(m.v)}</td><td>${fmt(m.mb)}</td><td>${fmt(m.gm)}</td><td style="color:${r>=0?'var(--ef)':'var(--red)'}">${fmt(r)}</td></tr>`}).join('')}</table></div></div>`;
+}
 function productos(){
   const d=S.rol==='dueno';
-  if(!d)return `<div class="card"><h2>Precios</h2><ul class="list">${S.productos.map(p=>`<li><span>${esc(p.nombre)}</span><b class="num">${fmt(p.precio)}${p.unidad==='kg'?'/kg':''}</b></li>`).join('')||'<li class="m">Todavía no hay productos.</li>'}</ul></div>`;
+  if(!d)return `<div class="card"><h2>Precios</h2><input id="pq" type="search" autocomplete="off" placeholder="Buscar producto…" value="${esc(S.pq)}" style="margin:4px 0 8px"><ul class="list" id="plist">${S.productos.map(p=>`<li><span>${esc(p.nombre)}</span><b class="num">${fmt(p.precio)}${p.unidad==='kg'?'/kg':''}</b></li>`).join('')||'<li class="m">Todavía no hay productos.</li>'}</ul></div>`;
   const seg=`<div class="seg3">${[['lista','Lista'],['stock','Stock'],['importar','Cargar Excel']].map(([k,n])=>`<button class="mb" style="--c:var(--red)" data-pt="${k}" aria-pressed="${S.ptab===k}">${n}</button>`).join('')}</div>`;
   if(S.ptab==='stock')return seg+stockView();
   if(S.ptab==='importar')return seg+impView();
@@ -278,35 +358,36 @@ function productos(){
   return seg+`<div class="card"><h2>Productos</h2><p class="hint">Precios y costos. Los costos solo los ves vos.</p>
   <div class="row2"><div><label for="np-n">Nombre</label><input id="np-n" placeholder="Ej.: Yerba 1 kg"></div><div><label for="np-u">Se vende por</label><select id="np-u"><option value="u">Unidad</option><option value="kg">Kilo</option></select></div></div>
   <div class="row2"><div><label for="np-c">Costo</label><input id="np-c" inputmode="numeric"></div><div><label for="np-p">Precio (vacío = sugerido ${mg}%)</label><input id="np-p" inputmode="numeric"></div></div>
+  <label for="np-pv">Proveedor (opcional)</label><select id="np-pv"><option value="">Sin proveedor</option>${S.provs.map(p=>`<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>
   <div class="row2"><div><label for="np-s">Stock actual (opcional)</label><input id="np-s" inputmode="decimal"></div><div><label for="np-m">Stock mínimo</label><input id="np-m" inputmode="decimal" placeholder="0"></div></div>
   <button class="btn" id="np-ok" style="margin-top:10px">Agregar producto</button>
-  <ul class="list" style="margin-top:12px">${S.productos.map(p=>{const c=S.costos[p.id];const m=c!=null&&p.precio?Math.round((p.precio-c)/p.precio*100):null;
-    return `<li><div><div>${esc(p.nombre)}</div><div class="m">${fmt(p.precio)}${p.unidad==='kg'?' el kg':''}${c!=null?` · costo ${fmt(c)} · margen ${m}%`:''}</div></div><button class="x" data-edit="${p.id}">Editar</button></li>`}).join('')||'<li class="m">Todavía no hay productos. Cargalos acá o desde un Excel.</li>'}</ul></div>`;
+  <h3 style="margin-top:18px">Tus productos (${S.productos.length})</h3><input id="pq" type="search" autocomplete="off" placeholder="Buscar producto…" value="${esc(S.pq)}" style="margin:4px 0 8px"><ul class="list" id="plist">${S.productos.map(p=>{const c=S.costos[p.id];const m=c!=null&&p.precio?Math.round((p.precio-c)/p.precio*100):null;
+    return `<li><div><div>${esc(p.nombre)}</div><div class="m">${fmt(p.precio)}${p.unidad==='kg'?' el kg':''}${c!=null?` · costo ${fmt(c)} · margen ${m}%`:''}${p.proveedor_id?' · '+esc(provName(p.proveedor_id)):''}</div></div><button class="x" data-edit="${p.id}">Editar</button></li>`}).join('')||'<li class="m">Todavía no hay productos. Cargalos acá o desde un Excel.</li>'}</ul></div>`;
 }
 function stockView(){
   const rows=S.productos.map(p=>{const s=S.stock[p.id]||{stock:null,v7:0};const per=s.v7/7;return {p,s,per,cov:s.stock!=null&&per>0?s.stock/per:null,low:s.stock!=null&&s.stock<= +p.minimo}});
   const low=rows.filter(r=>r.low);
   if(S.counting)return `<div class="card"><h2>Recuento</h2><p class="hint">Contá lo que hay en el local y cargalo. Lo que dejes vacío no se toca.</p>
-    <ul class="list">${rows.map(({p,s})=>`<li><div><div>${esc(p.nombre)}</div><div class="m">${s.stock!=null?`el sistema dice ${qf(s.stock)} ${un(p.unidad)}`:'sin stock cargado'}</div></div><input data-rc="${p.id}" inputmode="decimal" placeholder="${un(p.unidad)}" style="width:96px;flex:none"></li>`).join('')}</ul>
+    <input id="pq" type="search" autocomplete="off" placeholder="Buscar producto…" value="${esc(S.pq)}" style="margin:4px 0 8px"><ul class="list" id="plist">${rows.map(({p,s})=>`<li><div><div>${esc(p.nombre)}</div><div class="m">${s.stock!=null?`el sistema dice ${qf(s.stock)} ${un(p.unidad)}`:'sin stock cargado'}</div></div><input data-rc="${p.id}" inputmode="decimal" placeholder="${un(p.unidad)}" style="width:96px;flex:none"></li>`).join('')}</ul>
     <div class="row2" style="margin-top:12px"><button class="btn sec" id="rc-no">Cancelar</button><button class="btn" id="rc-ok">Guardar recuento</button></div></div>`;
   return `<div class="card"><h2>Stock</h2><p class="hint">Se descuenta solo con cada venta. Cargá lo que entra y hacé un recuento de vez en cuando para corregir diferencias (merma, roturas, errores).</p>
   <div class="kv"><span>Para reponer</span><span class="big" style="color:${low.length?'var(--red)':'var(--ef)'}">${low.length}</span></div>
   <button class="btn" id="rc-go" style="margin-top:8px">Hacer recuento</button></div>
-  <div class="card"><ul class="list">${rows.map(({p,s,per,cov,low})=>`<li style="display:block"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+  <div class="card"><input id="pq" type="search" autocomplete="off" placeholder="Buscar producto…" value="${esc(S.pq)}" style="margin:4px 0 8px"><ul class="list" id="plist">${rows.map(({p,s,per,cov,low})=>`<li style="display:block"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
     <div><div>${esc(p.nombre)}</div><div class="m">${s.stock==null?'Sin stock cargado':`Hay <b>${qf(s.stock)} ${un(p.unidad)}</b>${cov!=null?` · alcanza ~${Math.floor(cov)} ${Math.floor(cov)===1?'día':'días'}`:''}`}${per>0?` · se venden ~${qf(per)} por día`:''}</div></div>
     ${s.stock!=null?`<span class="tag ${low?'bad':'ok'}">${low?'Reponer':'OK'}</span>`:''}</div>
     ${S.open===p.id?`<div class="row2" style="margin-top:8px"><div><label>Entró (${un(p.unidad)})</label><input id="se-${p.id}" inputmode="decimal" placeholder="0"></div><div><label>Mínimo (${un(p.unidad)})</label><input id="sm-${p.id}" inputmode="decimal" value="${qf(+p.minimo)}"></div></div><div class="row2" style="margin-top:8px"><button class="btn sm sec" data-open="">Cerrar</button><button class="btn sm" data-sok="${p.id}">Guardar</button></div>`
       :`<button class="x" data-open="${p.id}">Cargar entrada / mínimo</button>`}</li>`).join('')||'<li class="m">Todavía no hay productos.</li>'}</ul></div>`;
 }
 function impView(){
-  const L={name:'Producto',cost:'Costo',price:'Precio',unit:'Unidad',stock:'Stock',min:'Mínimo'};
+  const L={name:'Producto',cost:'Costo',price:'Precio',unit:'Unidad',stock:'Stock',min:'Mínimo',sup:'Proveedor'};
   let body='';
   if(S.imp){const ex=new Set(S.productos.map(p=>norm(p.nombre)));const nw=S.imp.items.filter(i=>!ex.has(norm(i.name))).length,up=S.imp.items.length-nw;
     body=`<p style="margin:12px 0 6px">Encontré <b>${S.imp.items.length} productos</b>: ${nw} ${nw===1?'nuevo':'nuevos'} y ${up} ${up===1?'que ya existe (se actualiza)':'que ya existen (se actualizan)'}.</p>
     <p class="m" style="margin:0 0 8px">Columnas reconocidas: ${Object.keys(L).filter(k=>S.imp.cols[k]>=0).map(k=>L[k]).join(', ')}.</p>
     <div style="overflow-x:auto"><table class="tb"><tr><th>Producto</th><th>Costo</th><th>Precio</th><th>Stock</th></tr>${S.imp.items.slice(0,6).map(i=>`<tr><td>${esc(i.name)}</td><td>${i.cost>=0?fmt(i.cost):'—'}</td><td>${i.price>0?fmt(i.price):'sugerido'}</td><td>${i.stock>=0?qf(i.stock):'—'}</td></tr>`).join('')}</table></div>${S.imp.items.length>6?`<p class="m">y ${S.imp.items.length-6} más…</p>`:''}
     <div class="row2" style="margin-top:10px"><button class="btn sec" id="imp-no">Cancelar</button><button class="btn red" id="imp-ok">Importar</button></div>`}
-  return `<div class="card"><h2>Cargar productos desde Excel</h2><p class="hint">Subí un archivo .xlsx o .csv. La primera fila tiene que tener los títulos: <b>Producto</b> (obligatoria) y, si las tenés, <b>Costo, Precio, Unidad</b> (kg o unidad), <b>Stock</b> y <b>Mínimo</b>. Si falta el precio, se calcula con el margen. Los productos que ya existen se actualizan.</p>
+  return `<div class="card"><h2>Cargar productos desde Excel</h2><p class="hint">Subí un archivo .xlsx o .csv. La primera fila tiene que tener los títulos: <b>Producto</b> (obligatoria) y, si las tenés, <b>Costo, Precio, Unidad</b> (kg o unidad), <b>Stock, Mínimo</b> y <b>Proveedor</b>. Si falta el precio, se calcula con el margen. Los productos que ya existen se actualizan.</p>
   <input type="file" id="imp-f" accept=".xlsx,.csv,.txt">${S.impMsg?`<div class="${S.impErr?'err':'ok'}">${esc(S.impMsg)}</div>`:''}${body}</div>`;
 }
 function equipo(){
@@ -323,15 +404,18 @@ function equipo(){
 }
 function principal(){
   const d=S.rol==='dueno';
-  const tabs=d?[['vender','Vender'],['panel','Panel'],['caja','Caja'],['productos','Productos'],['equipo','Equipo']]:[['vender','Vender'],['caja','Caja'],['productos','Precios']];
-  if(!tabs.some(t=>t[0]===S.tab))S.tab='vender';
+  const tabs=d?[['vender','Vender'],['caja','Caja'],['productos','Productos'],['proveedores','Proveedores'],['resumen','Resumen']]:[['vender','Vender'],['caja','Caja'],['productos','Precios']];
+  const topt=d?[['vender','Ventas'],['caja','Caja'],['productos','Productos'],['proveedores','Proveedores'],['resumen','Resumen'],['equipo','Equipo']]:tabs;
+  if(!topt.some(t=>t[0]===S.tab))S.tab='vender';
   let body;
   if(S.tab==='productos')body=productos();
   else if(S.tab==='caja')body=caja();
+  else if(S.tab==='proveedores')body=proveedores();
+  else if(S.tab==='resumen')body=resumen();
   else if(S.tab==='equipo')body=equipo();
   else if(d)body=`<div class="cols two"><div class="pane ${S.tab==='vender'?'on':''}">${vender()}</div><div class="pane ${S.tab==='panel'?'on':''}">${panel()}</div></div>`;
   else body=vender();
-  const nav=t=>`<nav class="${t}">${tabs.filter(([k])=>!(t==='toptabs'&&k==='panel')).map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k||(t==='toptabs'&&k==='vender'&&S.tab==='panel')}">${t==='toptabs'&&k==='vender'&&d?'Ventas':n}</button>`).join('')}</nav>`;
+  const nav=t=>`<nav class="${t}">${(t==='toptabs'?topt:tabs).map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}">${n}</button>`).join('')}</nav>`;
   return header()+`<main>${nav('toptabs')}${body}</main>${nav('tabs')}`;
 }
 function vistaAuth(){
@@ -360,7 +444,12 @@ function render(soft){
   app.innerHTML=principal();
   const kd2=document.getElementById('kd');if(kd2&&kdOpen!==null&&soft)kd2.open=kdOpen;
   if(soft){if(keep){const el=document.getElementById(keep);if(el){el.value=val;el.focus()}}window.scrollTo(0,sy)}
-  filtrar();
+  filtrar();filtrarP();
+}
+function filtrarP(){
+  const l=document.getElementById('plist');if(!l)return;const n=norm(S.pq.trim());let c=0;
+  l.querySelectorAll(':scope > li').forEach(li=>{const nm=norm(li.querySelector('div,span')?.textContent||li.textContent);const ok=!n||nm.includes(n);li.classList.toggle('hide',!ok);if(ok)c++});
+  let e=document.getElementById('pq-none');if(!e){e=document.createElement('p');e.id='pq-none';e.className='m';l.after(e)}e.textContent=n&&!c?`No hay productos que coincidan con «${S.pq.trim()}».`:'';
 }
 function filtrar(){
   const q=document.getElementById('q');if(!q)return;const n=norm(S.q.trim());let c=0;
@@ -428,9 +517,12 @@ function mapMovs(rows){
 async function aplicarImport(){
   const items=S.imp.items,mg=+S.neg.margen_obj||30,byName={};S.productos.forEach(p=>byName[norm(p.nombre)]=p);
   const nuevos=[],cambios=[];
+  const pvIds={};S.provs.forEach(p=>pvIds[norm(p.nombre)]=p.id);
+  const faltan=[...new Set(items.filter(it=>it.sup&&!pvIds[norm(it.sup)]).map(it=>it.sup.trim()))];
+  if(faltan.length){const {data,error}=await sb.from('proveedores').insert(faltan.map(n=>({negocio_id:S.neg.id,nombre:n}))).select('id,nombre');if(error)throw error;(data||[]).forEach(p=>pvIds[norm(p.nombre)]=p.id)}
   items.forEach(it=>{const ex=byName[norm(it.name)];const precio=it.price>0?it.price:(it.cost>0?Math.ceil(it.cost/(1-mg/100)/50)*50:null);
-    const row={unidad:it.unit||undefined,minimo:it.min>=0?it.min:undefined,precio:precio??undefined};Object.keys(row).forEach(k=>row[k]===undefined&&delete row[k]);
-    if(ex)cambios.push({id:ex.id,row,it});else nuevos.push({it,row:{negocio_id:S.neg.id,nombre:it.name,unidad:it.unit||'u',precio:precio||0,minimo:it.min>=0?it.min:0}})});
+    const row={unidad:it.unit||undefined,minimo:it.min>=0?it.min:undefined,precio:precio??undefined,proveedor_id:it.sup?pvIds[norm(it.sup)]:undefined};Object.keys(row).forEach(k=>row[k]===undefined&&delete row[k]);
+    if(ex)cambios.push({id:ex.id,row,it});else nuevos.push({it,row:{negocio_id:S.neg.id,nombre:it.name,unidad:it.unit||'u',precio:precio||0,minimo:it.min>=0?it.min:0,proveedor_id:it.sup?pvIds[norm(it.sup)]:null}})});
   const ids={};
   for(let i=0;i<nuevos.length;i+=200){const {data,error}=await sb.from('productos').insert(nuevos.slice(i,i+200).map(x=>x.row)).select('id,nombre');if(error)throw error;(data||[]).forEach(r=>ids[norm(r.nombre)]=r.id)}
   for(const c of cambios){if(Object.keys(c.row).length){const {error}=await sb.from('productos').update(c.row).eq('id',c.id);if(error)throw error}ids[norm(c.it.name)]=c.id}
@@ -450,9 +542,18 @@ app.addEventListener('submit',async e=>{
   if(r.error){S.err=r.error.message==='Invalid login credentials'?'Mail o contraseña incorrectos.':r.error.message;render();return}
   if(S.authMode==='crear'&&!r.data.session){S.msg='Te mandamos un mail para confirmar la cuenta. Abrilo, confirmá y después entrá.';S.authMode='entrar';render();return}
 });
-app.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;filtrar()}});
+app.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;filtrar()}if(e.target.id==='pq'){S.pq=e.target.value;filtrarP()}});
 app.addEventListener('change',async e=>{
   const t=e.target;
+  if(t.id==='pv-f'&&t.files[0]){const f=t.files[0];S.pvimp=null;S.pvMsg='';S.pvErr=false;
+    try{const rows=(/\.(csv|txt)$/i.test(f.name)?readCsv(await f.text()):await readXlsx(await f.arrayBuffer())).filter(r=>r&&r.some(c=>String(c??'').trim()!==''));
+      if(rows.length<2)throw new Error('El archivo no tiene filas.');const h=rows[0].map(x=>norm(String(x??'').trim())),fi=fn=>h.findIndex(fn);
+      const c={n:fi(x=>x.includes('proveedor')||x.includes('nombre')||x.includes('razon')),r:fi(x=>x.includes('rubro')||x.includes('trae')||x.includes('categoria')),t:fi(x=>x.includes('tel')||x.includes('celular')||x.includes('whatsapp')),d:fi(x=>x.includes('dia')||x.includes('pasa')||x.includes('visita')),de:fi(x=>x.includes('deuda')||x.includes('saldo')||x.includes('debo'))};
+      if(c.n<0)throw new Error('No encontré la columna del nombre. La primera fila tiene que tener un título "Proveedor".');
+      const g=(r,k)=>c[k]>=0?String(r[c[k]]??'').trim():'';
+      S.pvimp=rows.slice(1).map(r=>({nombre:g(r,'n'),rubro:g(r,'r'),telefono:g(r,'t'),dias:g(r,'d'),deuda:c.de>=0?toNum(r[c.de]):0})).filter(i=>i.nombre);
+      if(!S.pvimp.length)throw new Error('No encontré proveedores en el archivo.')}
+    catch(err){S.pvMsg=err.message||'No pude leer el archivo.';S.pvErr=true;S.pvimp=null}render(true);return}
   if(t.id==='mv-f'&&t.files[0]){const f=t.files[0];S.mimp=null;S.mimpMsg='';S.mimpErr=false;
     try{if(/\.xls$/i.test(f.name))throw new Error('Ese es el formato viejo de Excel (.xls). Guardalo como .xlsx o .csv.');
       const rows=/\.(csv|txt)$/i.test(f.name)?readCsv(await f.text()):await readXlsx(await f.arrayBuffer());S.mimp=mapMovs(rows)}
@@ -461,6 +562,7 @@ app.addEventListener('change',async e=>{
   if(t.id==='ci-cnt'){S.cnt=t.value.trim();render(true);return}
   if(t.id==='ci-mp'){S.mpApp=t.value.trim();render(true);return}
   if(t.id==='mv-t'){S.mvTipo=t.value;render(true);return}
+  if(t.id==='mv-pv'){S.mvProv=t.value;render(true);return}
   if(t.dataset.qi!=null){const i=+t.dataset.qi,v=dec(t.value);if(!(v>0))S.ticket.splice(i,1);else S.ticket[i].cant=v;render(true);return}
   if(t.id==='imp-f'&&t.files[0]){const f=t.files[0];S.impMsg='';S.impErr=false;S.imp=null;
     try{if(/\.xls$/i.test(f.name))throw new Error('Ese es el formato viejo de Excel (.xls). Abrilo y guardalo como .xlsx o .csv.');
@@ -482,7 +584,7 @@ app.addEventListener('click',async e=>{
     const r=await conTiempo(sb.rpc('unirse_con_codigo',{p_codigo:c,p_mi_nombre:m}),'unirte al negocio');
     if(r?.error){S.err=S.err||(r.error.message.includes('Código')?'Código incorrecto.':r.error.message);render();return}
     await conTiempo(cargarNegocio(),'cargar tu negocio');render();return}
-  if(d.tab){S.tab=d.tab;if(d.pt)S.ptab=d.pt;S.counting=false;S.open='';if(S.tab==='productos')cargarStock().then(()=>render(true));render();window.scrollTo(0,0);return}
+  if(d.tab){S.tab=d.tab;if(d.pt)S.ptab=d.pt;S.counting=false;S.open='';if(S.tab==='productos')cargarStock().then(()=>render(true));if(S.tab==='resumen')cargarResumen().then(()=>render(true));if(S.tab==='proveedores')cargarProveedores().then(()=>render(true));render();window.scrollTo(0,0);return}
   if(d.pt){S.ptab=d.pt;S.counting=false;S.open='';if(d.pt==='stock')await cargarStock();render();return}
   /* ticket */
   if(d.key){S.entry=d.key==='⌫'?Math.floor(S.entry/10):Math.min(S.entry*(d.key==='00'?100:10)+(d.key==='00'?0:+d.key),99999999);upAmt();return}
@@ -517,9 +619,9 @@ app.addEventListener('click',async e=>{
     if(error){toast('No se guardó: '+error.message);b.disabled=false;b.textContent='Guardar cierre';return}
     S.cnt='';S.mpApp='';await cargarCaja();render();toast('Cierre guardado');return}
   if(b.id==='mv-ok'){const m=num(document.getElementById('mv-m').value);if(!m){document.getElementById('mv-m').focus();return}
-    const tp=document.getElementById('mv-t').value,pc=tp==='merma'?null:document.getElementById('mv-p').value;b.disabled=true;
-    const {error}=await sb.from('movimientos').insert({negocio_id:S.neg.id,user_id:S.user.id,tipo:tp,detalle:document.getElementById('mv-d').value.trim(),monto:m,pagado_con:pc});
-    if(error){toast('No se guardó: '+error.message);b.disabled=false;return}await cargarCaja();render(true);toast('Agregado');return}
+    const tp=document.getElementById('mv-t').value,pc=tp==='merma'?null:document.getElementById('mv-p').value,pv=tp==='merma'?null:(document.getElementById('mv-pv')?.value||null);b.disabled=true;
+    const {error}=await sb.from('movimientos').insert({negocio_id:S.neg.id,user_id:S.user.id,tipo:tp,detalle:document.getElementById('mv-d').value.trim(),monto:m,pagado_con:pc,proveedor_id:pv});
+    if(error){toast('No se guardó: '+error.message);b.disabled=false;return}await Promise.all([cargarCaja(),cargarProveedores()]);render(true);toast('Agregado');return}
   if(b.id==='mvi-no'){S.mimp=null;S.mimpMsg='';render(true);return}
   if(b.id==='mvi-ok'&&S.mimp){b.disabled=true;b.textContent='Importando…';
     const rows=S.mimp.items.map(i=>{const o={negocio_id:S.neg.id,user_id:S.user.id,tipo:i.tipo,detalle:i.detalle,monto:i.monto,pagado_con:i.pago};if(i.fecha)o.creado=i.fecha.toISOString();return o});
@@ -530,7 +632,7 @@ app.addEventListener('click',async e=>{
   if(b.id==='np-ok'){const n=document.getElementById('np-n').value.trim(),c=num(document.getElementById('np-c').value),u=document.getElementById('np-u').value;if(!n){document.getElementById('np-n').focus();return}
     const mg=+S.neg.margen_obj||30;const pr=num(document.getElementById('np-p').value)||(c?Math.ceil(c/(1-mg/100)/50)*50:0);
     const mn=dec(document.getElementById('np-m').value),st=dec(document.getElementById('np-s').value);
-    const {data,error}=await sb.from('productos').insert({negocio_id:S.neg.id,nombre:n,unidad:u,precio:pr,minimo:mn>=0?mn:0}).select().single();if(error){toast(error.message);return}
+    const {data,error}=await sb.from('productos').insert({negocio_id:S.neg.id,nombre:n,unidad:u,precio:pr,minimo:mn>=0?mn:0,proveedor_id:document.getElementById('np-pv').value||null}).select().single();if(error){toast(error.message);return}
     if(c)await sb.from('productos_costo').insert({producto_id:data.id,negocio_id:S.neg.id,costo:c});
     if(st>=0)await sb.from('stock_movs').insert({negocio_id:S.neg.id,producto_id:data.id,tipo:'recuento',cantidad:st,user_id:S.user.id});
     await Promise.all([cargarProductos(),cargarStock()]);render();toast('Producto agregado');return}
@@ -558,7 +660,28 @@ app.addEventListener('click',async e=>{
   if(b.id==='imp-ok'&&S.imp){b.disabled=true;b.textContent='Importando…';
     try{const r=await aplicarImport();S.impMsg=`Listo: ${r.nw} ${r.nw===1?'producto nuevo':'productos nuevos'} y ${r.up} ${r.up===1?'actualizado':'actualizados'}.`;S.impErr=false;S.imp=null}
     catch(err){S.impMsg='No se pudo importar: '+(err.message||err);S.impErr=true}
-    await Promise.all([cargarProductos(),cargarStock()]);render();return}
+    await Promise.all([cargarProductos(),cargarStock(),cargarProveedores()]);render();return}
+  /* resumen */
+  if(d.per){S.per=d.per;render(true);cargarResumen().then(()=>render(true));return}
+  /* proveedores */
+  if(b.id==='pv-ok'){const n=document.getElementById('pv-n').value.trim();if(!n){document.getElementById('pv-n').focus();return}b.disabled=true;
+    const {error}=await sb.from('proveedores').insert({negocio_id:S.neg.id,nombre:n,rubro:document.getElementById('pv-r').value.trim(),dias:document.getElementById('pv-d').value.trim(),telefono:document.getElementById('pv-t').value.trim()});
+    if(error){toast(error.message);b.disabled=false;return}await cargarProveedores();render();toast('Proveedor agregado');return}
+  if(d.pvpay||d.pvcc){const id=d.pvpay||d.pvcc,m=num(document.getElementById('pm-'+id).value);if(!m){document.getElementById('pm-'+id).focus();return}const p=S.provs.find(x=>x.id===id);b.disabled=true;
+    const row=d.pvpay?{tipo:'pago',detalle:'Pago a '+p.nombre,pagado_con:document.getElementById('pp-'+id).value}:{tipo:'compra',detalle:'Compra a cuenta',pagado_con:'cuenta'};
+    const {error}=await sb.from('movimientos').insert({negocio_id:S.neg.id,user_id:S.user.id,monto:m,proveedor_id:id,...row});
+    if(error){toast(error.message);b.disabled=false;return}S.open='';await Promise.all([cargarProveedores(),cargarCaja()]);render(true);toast(d.pvpay?'Pago registrado':'Compra a cuenta registrada');return}
+  if(d.pvdel){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro?';return}await sb.from('proveedores').update({activo:false}).eq('id',d.pvdel);S.open='';await cargarProveedores();render();return}
+  if(b.id==='pvi-no'){S.pvimp=null;S.pvMsg='';render(true);return}
+  if(b.id==='pvi-ok'&&S.pvimp){b.disabled=true;b.textContent='Importando…';
+    try{const ex={};S.provs.forEach(p=>ex[norm(p.nombre)]=p.id);
+      const nuevos=S.pvimp.filter(i=>!ex[norm(i.nombre)]);
+      if(nuevos.length){const {data,error}=await sb.from('proveedores').insert(nuevos.map(i=>({negocio_id:S.neg.id,nombre:i.nombre,rubro:i.rubro,telefono:i.telefono,dias:i.dias}))).select('id,nombre');if(error)throw error;(data||[]).forEach(p=>ex[norm(p.nombre)]=p.id)}
+      const deudas=S.pvimp.filter(i=>i.deuda>0).map(i=>({negocio_id:S.neg.id,user_id:S.user.id,tipo:'compra',detalle:'Saldo inicial',monto:Math.round(i.deuda),pagado_con:'cuenta',proveedor_id:ex[norm(i.nombre)]}));
+      if(deudas.length){const {error}=await sb.from('movimientos').insert(deudas);if(error)throw error}
+      S.pvMsg=`Listo: ${nuevos.length} proveedores nuevos${deudas.length?` y ${deudas.length} saldos cargados`:''}.`;S.pvErr=false;S.pvimp=null}
+    catch(err){S.pvMsg='No se pudo importar: '+(err.message||err);S.pvErr=true}
+    await cargarProveedores();render(true);return}
   /* equipo */
   if(d.quitar){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro?';return}
     const {error}=await sb.from('miembros').delete().eq('negocio_id',S.neg.id).eq('user_id',d.quitar);if(error){toast(error.message);return}await cargarMiembros();render();return}
@@ -578,7 +701,7 @@ async function alCambiarSesion(session){
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>alCambiarSesion(session),0)});
 // Si en 10 segundos no arrancó, se avisa en vez de quedarse en "Cargando…"
 setTimeout(()=>{if(!booted)app.innerHTML=`<header class="awn"><div class="top"><div class="brand">Mostrador</div></div></header><main><div class="card auth"><h2>No pudo arrancar</h2><p>Cerrá las otras pestañas de Mostrador que tengas abiertas (en la computadora y en el celular) y tocá Recargar.</p><button class="btn red" onclick="location.reload()">Recargar</button></div></main>`},10000);
-const refrescar=async()=>{if(S.neg){await Promise.all([cargarVentas(),cargarStock(),cargarCaja()]);render(true)}};
+const refrescar=async()=>{if(S.neg){await Promise.all([cargarVentas(),cargarStock(),cargarCaja(),cargarProveedores(),S.tab==='resumen'?cargarResumen():null]);render(true)}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refrescar()});
 window.addEventListener('online',refrescar);
 }
