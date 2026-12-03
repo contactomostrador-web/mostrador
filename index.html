@@ -143,6 +143,22 @@ kbd{display:inline-block;min-width:20px;padding:0 5px;border:1px solid var(--lin
 .tb{width:100%;border-collapse:collapse;font-size:14px}
 .tb th,.tb td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 .recs{margin:6px 0 0;padding-left:20px}.recs li{margin:6px 0;line-height:1.4}
+.venta{padding-top:14px}
+.qwrap{position:relative}.qwrap svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}
+#q{padding-left:46px;min-height:56px;font-size:18px;border:2px solid var(--ink);border-radius:14px;margin-bottom:10px}
+#q:focus{border-color:var(--red);outline:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 18%,transparent)}
+.tiles-t{margin:2px 0 6px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.tile{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:76px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:600 14px/1.25 Inter,sans-serif;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.tile b{color:var(--red);font-size:15px}.tile:active{transform:scale(.97)}
+.tile.suelto{border-style:dashed}#kd>summary{display:none}
+@media(max-width:899px){header.chico .split,header.chico .legend{display:none}header.chico .hero{padding-bottom:6px}header.chico .tot{font-size:34px}header.chico .sub{margin-bottom:0}}.tile.suelto b{color:var(--mute)}
+.dr{min-height:56px}.drr{display:flex;align-items:center;gap:10px}.plus{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;font-style:normal;font-weight:700}
+.ticket .dh{display:flex;justify-content:space-between;align-items:center}.ticket h3{margin:4px 0}
+.cobrar-bar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px -6px -6px;padding:10px 10px 10px 16px;border-radius:16px;background:var(--ink);color:var(--bg);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.cobrar-bar .m{color:inherit;opacity:.75}.cobrar-bar .amt{font:800 26px Archivo,sans-serif}
+.cobrar-bar .btn{width:auto;min-width:130px;font-size:18px}
+@media(min-width:900px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.cobrar-bar{bottom:12px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
@@ -326,7 +342,7 @@ const resumenItems=v=>(v.venta_items||[]).map(i=>`${qf(+i.cantidad)}${S.producto
 function header(){
   const v=S.ventas,tot=v.reduce((a,x)=>a+ +x.monto,0),o={};Object.keys(MED).forEach(k=>o[k]=0);v.forEach(x=>o[x.medio]+= +x.monto);
   const yo=S.miembros.find(m=>m.user_id===S.user.id);
-  return `<header class="awn"><div class="top"><div class="brand">Mostrador<span class="live ${S.live&&navigator.onLine?'':'off'}" id="live">${!navigator.onLine?'Sin internet':S.live?'En vivo':'Conectando…'}</span>${leerCola().length?`<span class="live off">${leerCola().length} por subir</span>`:''}</div>
+  return `<header class="awn ${S.tab==='vender'?'chico':''}"><div class="top"><div class="brand">Mostrador<span class="live ${S.live&&navigator.onLine?'':'off'}" id="live">${!navigator.onLine?'Sin internet':S.live?'En vivo':'Conectando…'}</span>${leerCola().length?`<span class="live off">${leerCola().length} por subir</span>`:''}</div>
   <div class="who">${esc(S.neg.nombre)}<br>${esc(yo?.nombre||S.user.email)} · ${S.rol==='dueno'?'Dueño':'Empleado'}${S.rol==='dueno'?'<button data-tab="equipo">Ajustes</button>':''}<button id="salir">Salir</button></div></div>
   <div class="hero"><div class="tot">${fmt(tot)}</div><div class="sub">${S.rol==='dueno'?'vendido hoy por todo el negocio':'tus ventas de hoy'} · ${v.length} ventas</div>
   <div class="split">${Object.keys(MED).map(k=>`<i style="width:${tot?o[k]/tot*100:0}%;background:${MED[k].c}"></i>`).join('')}</div>
@@ -349,25 +365,35 @@ function cobroModal(tot){
   ${S.medio==='fiado'?'<label for="cb-det">¿A quién se le fía?</label><input id="cb-det" list="dl-cli" placeholder="Nombre del cliente" autocomplete="off"><div class="m" id="fi-info"></div>':''}
   <div class="row2" style="margin-top:12px"><button class="btn sec" id="cb-no">Volver (Esc)</button><button class="btn red" id="cb-ok">Confirmar (Enter)</button></div></div></div>`;
 }
+const usoKey=()=>'mostrador-uso-'+(S.neg?.id||'');
+function sumarUso(id){try{const u=JSON.parse(localStorage.getItem(usoKey())||'{}');u[id]=(u[id]||0)+1;localStorage.setItem(usoKey(),JSON.stringify(u))}catch(e){}}
+function masVendidos(n){
+  let u={};try{u=JSON.parse(localStorage.getItem(usoKey())||'{}')}catch(e){}
+  S.ventas.forEach(v=>(v.venta_items||[]).forEach(i=>{if(i.producto_id)u[i.producto_id]=(u[i.producto_id]||0)+1}));
+  const ps=S.productos.slice().sort((a,b)=>(u[b.id]||0)-(u[a.id]||0)||a.nombre.localeCompare(b.nombre));
+  return ps.slice(0,n);
+}
 function vender(){
-  const tot=ttot();
-  return `${tarjetaDia()}${S.cobro?cobroModal(tot):''}<div class="card"><h2>Nueva venta</h2><p class="hint">Buscá los productos para sumarlos al ticket. Si no está cargado, usá "Monto suelto".</p>
-  <input id="q" type="search" autocomplete="off" placeholder="Buscar producto…  (atajo: F2)" value="${esc(S.q)}" style="margin-bottom:10px">
-  <p class="kbhelp"><b>Teclado:</b> escribí y <kbd>Enter</kbd> agrega · <kbd>↑</kbd><kbd>↓</kbd> elegir · <kbd>3*yerba</kbd> cantidad · un número + <kbd>Enter</kbd> = monto suelto · <kbd>Supr</kbd> quita el último · <kbd>+</kbd><kbd>−</kbd> cantidad del último · <kbd>Enter</kbd> con el buscador vacío = <b>cobrar</b></p>
-  <div class="drop hide" id="drop">${S.productos.map(p=>`<button class="dr" data-add="${p.id}" data-n="${esc(norm(p.nombre))}"><span>${esc(p.nombre)}</span><b class="num">${fmt(p.precio)}${p.unidad==='kg'?'/kg':''}</b></button>`).join('')}<button class="dr hide" id="qa-go" style="color:var(--red)"></button></div>
+  const tot=ttot(),cant=S.ticket.reduce((a,l)=>a+(l.unidad==='kg'?1:l.cant),0);
+  const tiles=masVendidos(8);
+  return `${S.cobro?cobroModal(tot):''}<div class="card venta">
+  <div class="qwrap"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  <input id="q" type="search" autocomplete="off" enterkeyhint="done" placeholder="Buscar producto…" value="${esc(S.q)}" aria-label="Buscar producto"></div>
+  <p class="kbhelp"><b>Teclado:</b> <kbd>F2</kbd> buscar · escribí y <kbd>Enter</kbd> agrega · <kbd>↑</kbd><kbd>↓</kbd> elegir · <kbd>3*yerba</kbd> cantidad · un número + <kbd>Enter</kbd> = monto suelto · <kbd>Supr</kbd> quita el último · <kbd>+</kbd><kbd>−</kbd> cantidad · <kbd>Enter</kbd> con el buscador vacío = <b>cobrar</b></p>
+  <div class="drop hide" id="drop">${S.productos.map(p=>`<button class="dr" data-add="${p.id}" data-n="${esc(norm(p.nombre))}"><span>${esc(p.nombre)}</span><span class="drr"><b class="num">${fmt(p.precio)}${p.unidad==='kg'?'/kg':''}</b><i class="plus">+</i></span></button>`).join('')}<button class="dr hide" id="qa-go" style="color:var(--red)"></button></div>
   <div class="hide" id="qa"><div class="row2"><div><label for="qa-p">Precio de venta</label><input id="qa-p" inputmode="numeric"></div>${S.rol==='dueno'?'<div><label for="qa-c">Costo (opcional)</label><input id="qa-c" inputmode="numeric"></div>':''}</div><button class="btn sm" id="qa-ok" style="margin:8px 0 12px">Guardar y sumar al ticket</button></div>
-  <div class="ticket">${S.ticket.length?S.ticket.map((l,i)=>`<div class="tl"><div class="tn"><div>${esc(l.nombre)}</div><div class="m">${fmt(l.precio)}${l.unidad==='kg'?' el kg':' c/u'}</div></div>
-    <div class="qty"><button class="qb" data-dec="${i}" aria-label="Menos">−</button><input class="qi" data-qi="${i}" inputmode="decimal" value="${qf(l.cant)}" aria-label="Cantidad"><button class="qb" data-inc="${i}" aria-label="Más">+</button></div>
-    <b class="num">${fmt(l.cant*l.precio)}</b></div>`).join(''):'<p class="m" style="margin:6px 0">El ticket está vacío.</p>'}</div>
-  <details id="kd" ${S.ticket.length?'':'open'}><summary>Monto suelto (sin producto)</summary>
+  <div id="tiles"><div class="m tiles-t">${tiles.length?'Tocá para sumar':'Cargá tus productos en Productos o usá Monto suelto'}</div>
+  <div class="tiles">${tiles.map(p=>`<button class="tile" data-add="${p.id}"><span>${esc(p.nombre)}</span><b class="num">${fmt(p.precio)}${p.unidad==='kg'?'/kg':''}</b></button>`).join('')}<button class="tile suelto" id="t-suelto"><span>Monto suelto</span><b>$ ··· </b></button></div></div>
+  <details id="kd" ${S.kd?'open':''}><summary>Monto suelto (sin producto)</summary>
   <div class="disp" style="margin-top:10px"><span class="m">Monto</span><span class="amt" id="amt">${fmt(S.entry)}</span></div>
   <div class="keys">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k=>`<button class="k" data-key="${k}">${k}</button>`).join('')}</div>
   <button class="btn sec" id="addm" style="margin-top:8px">Agregar al ticket</button></details>
-  <div class="disp tt"><span>Total</span><span class="amt">${fmt(tot)}</span></div>
-  <div class="meth">${Object.keys(MED).map(k=>`<button class="mb" style="--c:${MED[k].c}" data-m="${k}" aria-pressed="${S.medio===k}">${MED[k].n}</button>`).join('')}</div>
-  <input id="det" list="dl-cli" autocomplete="off" placeholder="${S.medio==='fiado'?'¿A quién se le fía?':'Detalle (opcional)'}" style="margin-bottom:10px">
+  ${S.ticket.length?`<div class="ticket"><div class="dh"><h3>Ticket</h3><button class="x" id="vaciar">Vaciar</button></div>${S.ticket.map((l,i)=>`<div class="tl"><div class="tn"><div>${esc(l.nombre)}</div><div class="m">${fmt(l.precio)}${l.unidad==='kg'?' el kg':' c/u'}</div></div>
+    <div class="qty"><button class="qb" data-dec="${i}" aria-label="Menos">−</button><input class="qi" data-qi="${i}" inputmode="decimal" value="${qf(l.cant)}" aria-label="Cantidad"><button class="qb" data-inc="${i}" aria-label="Más">+</button></div>
+    <b class="num">${fmt(l.cant*l.precio)}</b></div>`).join('')}</div>`:''}
   <datalist id="dl-cli">${S.clientes.map(c=>`<option value="${esc(c.nombre)}">`).join('')}</datalist>
-  <div class="row2"><button class="btn sec" id="vaciar" ${S.ticket.length?'':'disabled'}>Vaciar</button><button class="btn red" id="reg" ${tot>0?'':'disabled'}>Registrar venta</button></div></div>
+  ${S.ticket.length?`<div class="cobrar-bar"><div><div class="m">${cant} ${cant===1?'producto':'productos'}</div><div class="amt">${fmt(tot)}</div></div><button class="btn red" id="cobrar">Cobrar</button></div>`:''}</div>
+  ${tarjetaDia()}
   ${S.rol!=='dueno'?listaVentas('Tus ventas de hoy'):`<div class="mob-only">${listaVentas('Ventas de hoy')}</div>`}`;
 }
 const puedeBorrar=v=>v.pend||S.rol==='dueno'||(v.user_id===S.user.id&&Date.now()-new Date(v.creado)<15*6e4);
@@ -730,7 +756,7 @@ function filtrarP(){
 }
 function filtrar(){
   const q=document.getElementById('q');if(!q)return;const pq=parseQ(S.q.trim()),n=norm(pq.q.trim());let c=0;
-  document.getElementById('drop').classList.toggle('hide',!n);
+  document.getElementById('drop').classList.toggle('hide',!n);document.getElementById('tiles')?.classList.toggle('hide',!!S.q.trim());
   document.querySelectorAll('#drop [data-add]').forEach(x=>{const ok=!n||x.dataset.n.includes(n);x.classList.toggle('hide',!ok);if(ok)c++});
   const g=document.getElementById('qa-go');g.classList.toggle('hide',!(n&&!c));g.textContent=`+ Cargar «${pq.q.trim()}» como producto nuevo`;
   if(!(n&&!c))document.getElementById('qa').classList.add('hide');
@@ -770,7 +796,7 @@ let hi=0;
 const visibles=()=>[...document.querySelectorAll('#drop [data-add]:not(.hide)')];
 function marcar(){const v=visibles();if(hi>=v.length)hi=v.length-1;if(hi<0)hi=0;v.forEach((x,i)=>x.classList.toggle('hl',i===hi));v[hi]?.scrollIntoView({block:'nearest'})}
 const upAmt=()=>{const a=document.getElementById('amt');if(a)a.textContent=fmt(S.entry)};
-function addTicket(p,cant){const i=S.ticket.findIndex(l=>l.pid&&l.pid===p.id);if(i>=0)S.ticket[i].cant+=cant;else S.ticket.push({pid:p.id,nombre:p.nombre,precio:+p.precio,unidad:p.unidad,cant})}
+function addTicket(p,cant){sumarUso(p.id);const i=S.ticket.findIndex(l=>l.pid&&l.pid===p.id);if(i>=0)S.ticket[i].cant+=cant;else S.ticket.push({pid:p.id,nombre:p.nombre,precio:+p.precio,unidad:p.unidad,cant})}
 
 /* ===== Importar ===== */
 async function readXlsx(buf){
@@ -911,11 +937,13 @@ app.addEventListener('click',async e=>{
   if(d.pt){S.ptab=d.pt;S.counting=false;S.open='';if(d.pt==='stock')await cargarStock();render();return}
   /* ticket */
   if(d.key){S.entry=d.key==='⌫'?Math.floor(S.entry/10):Math.min(S.entry*(d.key==='00'?100:10)+(d.key==='00'?0:+d.key),99999999);upAmt();return}
-  if(b.id==='addm'){if(!S.entry)return;S.ticket.push({pid:null,nombre:'Varios',precio:S.entry,unidad:'u',cant:1});S.entry=0;render(true);return}
+  if(b.id==='addm'){if(!S.entry)return;S.ticket.push({pid:null,nombre:'Varios',precio:S.entry,unidad:'u',cant:1});S.entry=0;S.kd=false;render(true);const k=document.getElementById('kd');if(k)k.open=false;return}
   if(d.add){const p=S.productos.find(x=>x.id===d.add);addTicket(p,1);S.q='';render(true);document.getElementById('q').blur();return}
   if(d.inc!=null){const l=S.ticket[+d.inc];l.cant=Math.round((l.cant+(l.unidad==='kg'?0.5:1))*1000)/1000;render(true);return}
   if(d.dec!=null){const i=+d.dec,l=S.ticket[i];l.cant=Math.round((l.cant-(l.unidad==='kg'?0.5:1))*1000)/1000;if(l.cant<=0)S.ticket.splice(i,1);render(true);return}
   if(b.id==='vaciar'){S.ticket=[];render(true);return}
+  if(b.id==='cobrar'){if(ttot()>0){S.cobro=true;S.paga='';render(true);setTimeout(()=>document.getElementById('cb-ok')?.focus(),0)}return}
+  if(b.id==='t-suelto'){const k=document.getElementById('kd');S.kd=!(k&&k.open);if(k){k.open=S.kd;if(S.kd)k.scrollIntoView({behavior:'smooth',block:'center'})}return}
   if(b.id==='qa-go'){document.getElementById('qa').classList.remove('hide');document.getElementById('qa-p').focus();return}
   if(b.id==='qa-ok'){const pr=num(document.getElementById('qa-p').value);if(!pr)return;b.disabled=true;
     const {data,error}=await sb.from('productos').insert({negocio_id:S.neg.id,nombre:parseQ(S.q.trim()).q.trim(),precio:pr}).select('id,nombre,unidad,precio,minimo,activo').single();
