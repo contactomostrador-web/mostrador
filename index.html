@@ -94,6 +94,7 @@ summary{cursor:pointer;color:var(--mute);font-size:15px;min-height:36px;display:
 .disp.tt{border-top:1px solid var(--line);padding-top:10px}
 .seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
 nav.toptabs{display:none}
+.card.plan{border-color:var(--mus);background:color-mix(in srgb,var(--mus) 12%,var(--card))}
 .seg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 14px}
 .seg4 .mb{font-size:13px;min-height:44px;padding:0 4px}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:10px}
@@ -125,6 +126,9 @@ nav.toptabs{display:none}
 const SUPABASE_URL='https://lkhaezkoggfbbsvnactm.supabase.co';
 const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxraGFlemtvZ2dmYmJzdm5hY3RtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNzQ4OTcsImV4cCI6MjExMTc1MDg5N30.G19mh3ge6XG2nVlztq0TXkDjQu1d6r5kgc-CGLYG1xc';
 
+/* Suscripción: pegá acá el link del plan mensual que creás en Mercado Pago */
+const MP_LINK='https://mpago.la/2wE8gm2';
+const PRECIO='$10.000';
 const app=document.getElementById('app');
 if(!window.supabase){app.innerHTML='<main><div class="err">No se pudo cargar la conexión. Revisá tu internet y recargá la página.</div></main>';throw new Error('sin supabase')}
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,lock:async(_n,_t,fn)=>await fn()}});
@@ -154,7 +158,7 @@ const SEL_V='id,user_id,monto,medio,detalle,creado,venta_items(producto_id,nombr
 
 /* ===== Datos ===== */
 async function cargarNegocio(){
-  const {data,error}=await sb.from('miembros').select('rol,nombre,negocio_id,negocios(id,nombre,codigo,margen_obj)').eq('user_id',S.user.id).order('creado');
+  const {data,error}=await sb.from('miembros').select('rol,nombre,negocio_id,negocios(id,nombre,codigo,margen_obj,plan_hasta)').eq('user_id',S.user.id).order('creado');
   if(error){S.err='No pude leer tus negocios: '+error.message;return}
   const m=(data||[])[0];
   if(!m){S.neg=null;return}
@@ -402,6 +406,17 @@ function equipo(){
   <ul class="list">${S.miembros.map(m=>`<li><div><div>${esc(m.nombre||'Sin nombre')}${m.user_id===S.user.id?' <span class="m">(vos)</span>':''}</div><div class="m">${m.rol==='dueno'?'Dueño':'Empleado'}</div></div>${m.rol==='empleado'?`<button class="x" data-quitar="${m.user_id}">Quitar</button>`:''}</li>`).join('')}</ul>
   ${otros.length?'':'<p class="m" style="margin-top:8px">Todavía no se sumó nadie más. Cuando alguien use el código, aparece acá.</p>'}</div>`;
 }
+function diasPlan(){return S.neg?.plan_hasta?Math.ceil((new Date(S.neg.plan_hasta)-Date.now())/864e5):99}
+function botonPago(){return MP_LINK?`<a class="btn red" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${MP_LINK}" target="_blank" rel="noopener">Suscribirme por ${PRECIO} al mes</a>`:'<p class="m">El link de pago se habilita en breve.</p>'}
+function vistaPlanVencido(){
+  const d=S.rol==='dueno';
+  return `<header class="awn"><div class="top"><div class="brand">Mostrador</div><div class="who">${esc(S.neg.nombre)}<button id="salir">Salir</button></div></div></header>
+  <main><div class="auth card"><h2>${d?'Tu período de uso terminó':'El negocio no tiene el plan activo'}</h2>
+  ${d?`<p>Para seguir usando Mostrador, activá la suscripción de <b>${PRECIO} por mes</b> con Mercado Pago. Tus datos (ventas, productos, stock y caja) quedan guardados.</p>
+  <p class="m">Pagá con el mismo mail de tu cuenta (<b>${esc(S.user.email)}</b>) así lo identificamos. Se activa dentro del día.</p>${botonPago()}`
+  :'<p>Avisale al dueño del negocio que active la suscripción para seguir vendiendo con Mostrador.</p>'}
+  <button class="btn sec" id="recargar" style="margin-top:12px">Ya pagué, volver a revisar</button></div></main>`;
+}
 function principal(){
   const d=S.rol==='dueno';
   const tabs=d?[['vender','Vender'],['caja','Caja'],['productos','Productos'],['proveedores','Proveedores'],['resumen','Resumen']]:[['vender','Vender'],['caja','Caja'],['productos','Precios']];
@@ -416,7 +431,9 @@ function principal(){
   else if(d)body=`<div class="cols two"><div class="pane ${S.tab==='vender'?'on':''}">${vender()}</div><div class="pane ${S.tab==='panel'?'on':''}">${panel()}</div></div>`;
   else body=vender();
   const nav=t=>`<nav class="${t}">${(t==='toptabs'?topt:tabs).map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}">${n}</button>`).join('')}</nav>`;
-  return header()+`<main>${nav('toptabs')}${body}</main>${nav('tabs')}`;
+  const dp=diasPlan();
+  const aviso=d&&dp<=5?`<div class="card plan"><b>${dp<=1?'Tu plan vence hoy':`Te quedan ${dp} días de uso`}.</b> Activá la suscripción de ${PRECIO} por mes para no perder el acceso.<div style="margin-top:10px">${botonPago()}</div></div>`:'';
+  return header()+`<main>${nav('toptabs')}${aviso}${body}</main>${nav('tabs')}`;
 }
 function vistaAuth(){
   const e=S.authMode==='entrar';
@@ -439,6 +456,7 @@ function vistaSinNegocio(){
 function render(soft){
   if(!S.user){app.innerHTML=vistaAuth();return}
   if(!S.neg){app.innerHTML=vistaSinNegocio();return}
+  if(diasPlan()<=0){app.innerHTML=vistaPlanVencido();return}
   const ae=document.activeElement,keep=ae&&ae.id,val=keep?ae.value:null,sy=window.scrollY;
   const kd=document.getElementById('kd');const kdOpen=kd?kd.open:null;
   app.innerHTML=principal();
@@ -573,6 +591,7 @@ app.addEventListener('change',async e=>{
 app.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.auth){S.authMode=d.auth;S.err='';S.msg='';render();return}
+  if(b.id==='recargar'){app.innerHTML='<main><p class="hint">Revisando…</p></main>';await cargarNegocio();render();return}
   if(b.id==='salir'){if(chan)sb.removeChannel(chan);await sb.auth.signOut();return}
   if(b.id==='crear'){const n=document.getElementById('nn').value.trim(),m=document.getElementById('nm').value.trim();if(!n){document.getElementById('nn').focus();return}S.err='';
     b.disabled=true;b.textContent='Creando…';
