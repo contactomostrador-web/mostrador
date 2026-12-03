@@ -201,7 +201,7 @@ async function conTiempo(p,que){
 }
 
 let S={user:null,neg:null,rol:null,miembros:[],productos:[],costos:{},stock:{},ventas:[],tab:'vender',ptab:'lista',
-  ticket:[],entry:0,medio:'efectivo',q:'',live:false,authMode:'entrar',msg:'',err:'',imp:null,impMsg:'',impErr:false,counting:false,open:'',movs:[],cierres:[],ini:'',cnt:'',mpApp:'',mvTipo:'compra',mimp:null,mimpMsg:'',mimpErr:false,provs:[],saldos:{},dias:[],top:[],per:'semana',pvimp:null,pvMsg:'',pvErr:false,mvProv:'',pq:'',cobro:false,paga:'',clientes:[],sfiado:{},fpagos:[],cta:'fiado',fq:'',cimp:null,cMsg:'',cErr:false,inf:'',itop:[],aum:null,inst:null};
+  ticket:[],entry:0,medio:'efectivo',q:'',live:false,authMode:'entrar',msg:'',err:'',imp:null,impMsg:'',impErr:false,counting:false,open:'',movs:[],cierres:[],ini:'',cnt:'',mpApp:'',mvTipo:'compra',mimp:null,mimpMsg:'',mimpErr:false,provs:[],saldos:{},dias:[],top:[],per:'semana',pvimp:null,pvMsg:'',pvErr:false,mvProv:'',pq:'',cobro:false,paga:'',clientes:[],sfiado:{},fpagos:[],cta:'fiado',fq:'',cimp:null,cMsg:'',cErr:false,inf:'',itop:[],aum:null,inst:null,cli:null,cliData:null};
 let chan=null;
 const SEL_V='id,user_id,monto,medio,detalle,creado,venta_items(producto_id,nombre,cantidad,precio)';
 
@@ -331,7 +331,7 @@ function suscribir(){
         cargarStock().then(()=>render(true));render(true)}
       if(p.eventType==='DELETE'){S.ventas=S.ventas.filter(v=>v.id!==p.old.id);render(true)}})
     .on('postgres_changes',{event:'*',schema:'public',table:'movimientos',filter:'negocio_id=eq.'+S.neg.id},()=>{Promise.all([cargarCaja(),cargarProveedores()]).then(()=>render(true))})
-    .on('postgres_changes',{event:'*',schema:'public',table:'fiado_pagos',filter:'negocio_id=eq.'+S.neg.id},()=>{cargarClientes().then(()=>render(true))})
+    .on('postgres_changes',{event:'*',schema:'public',table:'fiado_pagos',filter:'negocio_id=eq.'+S.neg.id},()=>{Promise.all([cargarClientes(),S.cli?cargarCuenta(S.cli):null]).then(()=>render(true))})
     .on('postgres_changes',{event:'*',schema:'public',table:'clientes',filter:'negocio_id=eq.'+S.neg.id},()=>{cargarClientes().then(()=>render(true))})
     .on('postgres_changes',{event:'*',schema:'public',table:'proveedores',filter:'negocio_id=eq.'+S.neg.id},()=>{cargarProveedores().then(()=>render(true))})
     .on('postgres_changes',{event:'*',schema:'public',table:'cierres',filter:'negocio_id=eq.'+S.neg.id},p=>{if(p.eventType==='INSERT'&&p.new.user_id!==S.user.id)toast(`${quien(p.new.user_id)} cerró la caja`);cargarCaja().then(()=>render(true))})
@@ -462,7 +462,42 @@ function cuentas(){
   const seg=`<div class="seg"><button class="mb" style="--c:var(--red)" data-cta="fiado" aria-pressed="${S.cta==='fiado'}">Me deben (fiado)</button><button class="mb" style="--c:var(--red)" data-cta="prov" aria-pressed="${S.cta==='prov'}">Debo (proveedores)</button></div>`;
   return seg+(S.cta==='prov'?proveedores():fiado());
 }
+async function cargarCuenta(id){
+  const [v,p]=await Promise.all([
+    sb.from('ventas').select(SEL_V+',cliente_id').eq('negocio_id',S.neg.id).eq('cliente_id',id).eq('medio','fiado').order('creado',{ascending:true}),
+    sb.from('fiado_pagos').select('id,cliente_id,user_id,monto,medio,creado').eq('negocio_id',S.neg.id).eq('cliente_id',id).order('creado',{ascending:true})]);
+  S.cliData={id,ventas:v.error?[]:(v.data||[]),pagos:p.error?[]:(p.data||[]),err:v.error||p.error};
+}
+function cuentaDatos(c,D){
+  const deb=[];
+  if(+c.saldo_inicial>0)deb.push({fecha:c.creado,monto:+c.saldo_inicial,det:'Deuda anterior (cargada al crear el cliente)'});
+  D.ventas.forEach(v=>deb.push({fecha:v.creado,monto:+v.monto,det:resumenItems(v)||v.detalle||'Venta'}));
+  deb.sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
+  let pag=D.pagos.reduce((a,p)=>a+ +p.monto,0);
+  deb.forEach(d=>{const u=Math.min(pag,d.monto);d.pend=Math.round((d.monto-u)*100)/100;pag-=u});
+  const movs=[...deb.map(d=>({t:'f',...d})),...D.pagos.map(p=>({t:'p',fecha:p.creado,monto:+p.monto,det:MED[p.medio]?.n||p.medio}))].sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
+  let s=0;movs.forEach(m=>{s+=m.t==='f'?m.monto:-m.monto;m.saldo=s});
+  return {pend:deb.filter(d=>d.pend>0),movs:movs.reverse(),deuda:Math.max(0,s),aFavor:s<0?-s:0};
+}
+function cuentaView(){
+  const c=S.clientes.find(x=>x.id===S.cli);if(!c){S.cli=null;return fiado()}
+  const D=S.cliData&&S.cliData.id===c.id?S.cliData:null;
+  const dia=t=>new Date(t).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'});
+  const dias=t=>Math.max(0,Math.floor((Date.now()-new Date(t))/864e5)),hace=t=>{const n=dias(t);return n===0?'hoy':n===1?'ayer':'hace '+n+' días'};
+  if(!D)return `<div class="card"><button class="x" data-cli="">← Volver a Fiado</button><h2 style="margin-top:8px">${esc(c.nombre)}</h2><p class="m">Cargando la cuenta…</p></div>`;
+  const K=cuentaDatos(c,D);
+  const txt=`Hola ${c.nombre}, te paso el detalle de tu cuenta en ${S.neg.nombre}:\n${K.pend.map(d=>`• ${dia(d.fecha)}: ${d.det} — ${fmt(d.pend)}`).join('\n')}\nTotal: ${fmt(K.deuda)}. ¡Gracias!`;
+  return `<div class="card"><button class="x" data-cli="">← Volver a Fiado</button>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:8px"><div><h2 style="margin:0">${esc(c.nombre)}</h2><div class="m">${c.telefono?esc(c.telefono):'Sin teléfono'}</div></div>
+  <div style="text-align:right"><div class="m">${K.aFavor?'Tiene a favor':'Debe'}</div><div class="big" style="color:${K.deuda>0?'var(--fi)':'var(--ef)'}">${fmt(K.aFavor||K.deuda)}</div></div></div>
+  ${K.pend.length?`<div class="m" style="margin-top:6px">Debe desde el <b>${dia(K.pend[0].fecha)}</b> (${hace(K.pend[0].fecha)})</div>`:''}
+  <div class="row2" style="margin-top:12px"><div><label for="fp-${c.id}">Monto que paga</label><input id="fp-${c.id}" inputmode="numeric" placeholder="0" value="${K.deuda>0?Math.round(K.deuda):''}"></div><div><label for="fm-${c.id}">Cómo paga</label><select id="fm-${c.id}"><option value="efectivo">Efectivo</option><option value="mercadopago">Mercado Pago</option><option value="transferencia">Transferencia</option></select></div></div>
+  <div class="row2" style="margin-top:8px"><button class="btn sm" data-fpay="${c.id}">Registrar pago</button>${K.deuda>0?`<a class="btn sm sec" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="https://wa.me/${(c.telefono||'').replace(/\D/g,'').length>=10?'549'+(c.telefono||'').replace(/\D/g,'').replace(/^0?(549|54)?/,''):''}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Mandar el detalle por WhatsApp</a>`:'<span></span>'}</div></div>
+  <div class="card"><h3>Lo que debe, por fecha</h3>${K.pend.length?`<p class="m" style="margin:0 0 6px">Los pagos se descuentan de lo más viejo a lo más nuevo.</p><ul class="list">${K.pend.map(d=>`<li><div><div><b>${dia(d.fecha)}</b> <span class="m">· ${hace(d.fecha)}</span></div><div class="m">${esc(d.det)}</div>${d.pend<d.monto?`<div class="m">De ${fmt(d.monto)}, ya pagó ${fmt(d.monto-d.pend)}</div>`:''}</div><div style="text-align:right"><div class="num" style="color:var(--fi)">${fmt(d.pend)}</div>${dias(d.fecha)>=15?'<span class="tag bad">+15 días</span>':''}</div></li>`).join('')}</ul>`:'<p class="m" style="margin:0">No debe nada.</p>'}</div>
+  <div class="card"><h3>Historial</h3>${K.movs.length?`<ul class="list">${K.movs.map(m=>`<li><div><div>${m.t==='f'?'Fiado':'<span style="color:var(--ef)">Pago</span>'} · ${dia(m.fecha)} ${hm(m.fecha)}</div><div class="m">${esc(m.det)}</div></div><div style="text-align:right"><div class="num" style="color:${m.t==='f'?'var(--fi)':'var(--ef)'}">${m.t==='f'?'+ ':'− '}${fmt(m.monto)}</div><div class="m">saldo ${fmt(Math.max(0,m.saldo))}</div></div></li>`).join('')}</ul>`:'<p class="m" style="margin:0">Todavía no tiene movimientos.</p>'}</div>`;
+}
 function fiado(){
+  if(S.cli)return cuentaView();
   const dd=S.rol==='dueno',dias=t=>t?Math.max(0,Math.floor((Date.now()-new Date(t))/864e5)):0;
   const rows=S.clientes.map(c=>({c,s:S.sfiado[c.id]||{deuda:+c.saldo_inicial||0,desde:c.saldo_inicial>0?c.creado:null}})).sort((a,b)=>b.s.deuda-a.s.deuda);
   const tot=rows.reduce((a,x)=>a+Math.max(0,x.s.deuda),0),con=rows.filter(x=>x.s.deuda>0),viejos=con.filter(x=>dias(x.s.desde)>=15);
@@ -484,7 +519,7 @@ function fiado(){
     ${S.open==='fi'+c.id?`<div class="row2" style="margin-top:8px"><div><label>Monto que paga</label><input id="fp-${c.id}" inputmode="numeric" placeholder="0" value="${s.deuda>0?Math.round(s.deuda):''}"></div><div><label>Cómo paga</label><select id="fm-${c.id}"><option value="efectivo">Efectivo</option><option value="mercadopago">Mercado Pago</option><option value="transferencia">Transferencia</option></select></div></div>
       <div class="row2" style="margin-top:8px"><button class="btn sm" data-fpay="${c.id}">Registrar pago</button><a class="btn sm sec" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Recordar por WhatsApp</a></div>
       <div style="display:flex;justify-content:space-between;margin-top:6px"><button class="x" data-open="">Cerrar</button>${dd?`<button class="x" data-clidel="${c.id}">Eliminar cliente</button>`:''}</div>`
-      :`<button class="x" data-open="fi${c.id}">Registrar pago o recordar</button>`}</li>`}).join('')||'<li class="m">Todavía no hay clientes. Se crean solos al vender fiado, o cargalos acá.</li>'}</ul></div>
+      :`<div style="display:flex;gap:16px;flex-wrap:wrap"><button class="x" data-cli="${c.id}" style="font-weight:600;color:var(--ink)">Ver cuenta por fecha</button><button class="x" data-open="fi${c.id}">Registrar pago o recordar</button></div>`}</li>`}).join('')||'<li class="m">Todavía no hay clientes. Se crean solos al vender fiado, o cargalos acá.</li>'}</ul></div>
   ${S.fpagos.length?`<div class="card"><h3>Cobros de fiado de hoy</h3><ul class="list">${S.fpagos.map(p=>`<li><div><div>${esc(S.clientes.find(c=>c.id===p.cliente_id)?.nombre||'Cliente')}</div><div class="m">${hm(p.creado)} · ${MED[p.medio]?.n||p.medio}${dd?' · '+esc(quien(p.user_id)):''}</div></div><div style="text-align:right"><div class="num">${fmt(p.monto)}</div>${dd?`<button class="x" data-fpdel="${p.id}">Quitar</button>`:''}</div></li>`).join('')}</ul></div>`:''}`;
 }
 function filtrarF(){const l=document.getElementById('flist');if(!l)return;const n=norm(S.fq.trim());l.querySelectorAll(':scope > li[data-n]').forEach(li=>li.classList.toggle('hide',!!n&&!li.dataset.n.includes(n)))}
@@ -1038,10 +1073,11 @@ app.addEventListener('click',async e=>{
     const deu=num(document.getElementById('nc-d')?.value||0);
     const {error}=await sb.from('clientes').insert({negocio_id:S.neg.id,nombre:n,telefono:document.getElementById('nc-t').value.trim(),saldo_inicial:S.rol==='dueno'?deu:0});
     if(error){toast(error.message);b.disabled=false;return}await cargarClientes();render();toast('Cliente agregado');return}
+  if(d.cli!==undefined&&b.matches('[data-cli]')){S.cli=d.cli||null;S.open='';render(true);window.scrollTo(0,0);if(S.cli){await cargarCuenta(S.cli);render(true)}return}
   if(d.fpay){const id=d.fpay,m=num(document.getElementById('fp-'+id).value);if(!m){document.getElementById('fp-'+id).focus();return}b.disabled=true;
     const {error}=await sb.from('fiado_pagos').insert({negocio_id:S.neg.id,cliente_id:id,user_id:S.user.id,monto:m,medio:document.getElementById('fm-'+id).value});
     if(error){toast(esRed(error)?'Sin internet: el pago no se guardó. Probá de nuevo cuando vuelva la conexión.':error.message);b.disabled=false;return}
-    S.open='';await cargarClientes();render(true);toast('Pago registrado: '+fmt(m));return}
+    S.open='';await Promise.all([cargarClientes(),S.cli?cargarCuenta(S.cli):null]);render(true);toast('Pago registrado: '+fmt(m));return}
   if(d.fpdel){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro?';return}await sb.from('fiado_pagos').delete().eq('id',d.fpdel);await cargarClientes();render(true);return}
   if(d.clidel){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro?';return}await sb.from('clientes').update({activo:false}).eq('id',d.clidel);S.open='';await cargarClientes();render();return}
   if(b.id==='cli-no'){S.cimp=null;S.cMsg='';render(true);return}
