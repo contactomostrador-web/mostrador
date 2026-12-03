@@ -392,9 +392,9 @@ function vender(){
   <div class="keys">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k=>`<button class="k" data-key="${k}">${k}</button>`).join('')}</div>
   <button class="btn sec" id="addm" style="margin-top:8px">Agregar al ticket</button></details>
   ${S.ticket.length?`<div class="ticket"><div class="dh"><h3>Ticket</h3><button class="x" id="vaciar">Vaciar</button></div>${S.ticket.map((l,i)=>`<div class="tl"><div class="tn"><div>${esc(l.nombre)}</div><div class="m">${fmt(l.precio)}${l.unidad==='kg'?' el kg':' c/u'}</div></div>
-    <div class="qty"><button class="qb" data-dec="${i}" aria-label="Menos">−</button>${l.unidad==='kg'?`<span class="gw"><input class="qi ${l.cant>0?'':'falta'}" data-qg="${i}" inputmode="numeric" value="${l.cant>0?Math.round(l.cant*1000):''}" placeholder="gramos" aria-label="Gramos"><i>g</i></span>`:`<input class="qi" data-qi="${i}" inputmode="decimal" value="${qf(l.cant)}" aria-label="Cantidad">`}<button class="qb" data-inc="${i}" aria-label="Más">+</button></div>
+    <div class="qty"><button class="qb" data-dec="${i}" aria-label="Menos">−</button>${l.unidad==='kg'?`<span class="gw"><input class="qi ${l.cant>0?'':'falta'}" data-qg="${i}" inputmode="numeric" enterkeyhint="done" value="${l.cant>0?Math.round(l.cant*1000):''}" placeholder="gramos" aria-label="Gramos"><i>g</i></span>`:`<input class="qi" data-qi="${i}" inputmode="decimal" value="${qf(l.cant)}" aria-label="Cantidad">`}<button class="qb" data-inc="${i}" aria-label="Más">+</button></div>
     <b class="num">${fmt(l.cant*l.precio)}</b>
-    ${l.unidad==='kg'?`<div class="gchips">${[100,250,500,1000].map(g=>`<button class="gc" data-gr="${i}:${g}" aria-pressed="${Math.round(l.cant*1000)===g}">${g<1000?g+' g':'1 kg'}</button>`).join('')}<span class="gp"><i>o $</i><input data-qp="${i}" inputmode="numeric" placeholder="monto" aria-label="Vender por monto"></span></div>`:''}</div>`).join('')}</div>`:''}
+    ${l.unidad==='kg'?`<div class="gchips">${[100,250,500,1000].map(g=>`<button class="gc" data-gr="${i}:${g}" aria-pressed="${Math.round(l.cant*1000)===g}">${g<1000?g+' g':'1 kg'}</button>`).join('')}<span class="gp"><i>o $</i><input data-qp="${i}" inputmode="numeric" enterkeyhint="done" placeholder="monto" aria-label="Vender por monto"></span></div>`:''}</div>`).join('')}</div>`:''}
   <datalist id="dl-cli">${S.clientes.map(c=>`<option value="${esc(c.nombre)}">`).join('')}</datalist>
   ${S.ticket.length?`<div class="cobrar-bar"><div><div class="m">${cant} ${cant===1?'producto':'productos'}</div><div class="amt">${fmt(tot)}</div></div><button class="btn red" id="cobrar">Cobrar</button></div>`:''}</div>
   ${tarjetaDia()}
@@ -760,7 +760,7 @@ function filtrarP(){
 }
 function filtrar(){
   const q=document.getElementById('q');if(!q)return;const pq=parseQ(S.q.trim()),n=norm(pq.q.trim());let c=0;
-  document.getElementById('drop').classList.toggle('hide',!n);document.getElementById('tiles')?.classList.toggle('hide',!!S.q.trim());
+  document.getElementById('drop').classList.toggle('hide',!n);document.getElementById('tiles')?.classList.toggle('hide',!!S.q.trim());document.querySelector('.cobrar-bar')?.classList.toggle('hide',!!S.q.trim());
   document.querySelectorAll('#drop [data-add]').forEach(x=>{const ok=!n||x.dataset.n.includes(n);x.classList.toggle('hide',!ok);if(ok)c++});
   const g=document.getElementById('qa-go');g.classList.toggle('hide',!(n&&!c));g.textContent=`+ Cargar «${pq.q.trim()}» como producto nuevo`;
   if(!(n&&!c))document.getElementById('qa').classList.add('hide');
@@ -1087,7 +1087,7 @@ app.addEventListener('click',async e=>{
 document.addEventListener('keydown',async e=>{
   if(!S.neg||S.tab!=='vender')return;
   const tg=e.target,enQ=tg.id==='q',enInput=/INPUT|TEXTAREA|SELECT/.test(tg.tagName);
-  if(e.key==='Enter'&&(tg.dataset?.qg!=null||tg.dataset?.qp!=null)){e.preventDefault();tg.blur();setTimeout(focoQ,0);return}
+  if(e.key==='Enter'&&(tg.dataset?.qg!=null||tg.dataset?.qp!=null)){e.preventDefault();tg.blur();setTimeout(()=>{const q=document.getElementById('q');if(q){q.focus();q.scrollIntoView({block:'center'})}},0);return}
   if(S.cobro){
     if(e.key==='Escape'){e.preventDefault();S.cobro=false;render(true);focoQ();return}
     if(/^[1-4]$/.test(e.key)&&!(enInput&&tg.id!=='cb-ok'&&(tg.id==='cb-paga'||tg.id==='cb-det'))){e.preventDefault();S.medio=Object.keys(MED)[+e.key-1];render(true);setTimeout(()=>{const el=document.getElementById(S.medio==='fiado'?'cb-det':S.medio==='efectivo'?'cb-paga':'cb-ok');el?.focus()},0);return}
