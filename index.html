@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d63e29">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mostrador">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Mostrador</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -175,7 +180,7 @@ async function conTiempo(p,que){
 }
 
 let S={user:null,neg:null,rol:null,miembros:[],productos:[],costos:{},stock:{},ventas:[],tab:'vender',ptab:'lista',
-  ticket:[],entry:0,medio:'efectivo',q:'',live:false,authMode:'entrar',msg:'',err:'',imp:null,impMsg:'',impErr:false,counting:false,open:'',movs:[],cierres:[],ini:'',cnt:'',mpApp:'',mvTipo:'compra',mimp:null,mimpMsg:'',mimpErr:false,provs:[],saldos:{},dias:[],top:[],per:'semana',pvimp:null,pvMsg:'',pvErr:false,mvProv:'',pq:'',cobro:false,paga:'',clientes:[],sfiado:{},fpagos:[],cta:'fiado',fq:'',cimp:null,cMsg:'',cErr:false,inf:'',itop:[],aum:null};
+  ticket:[],entry:0,medio:'efectivo',q:'',live:false,authMode:'entrar',msg:'',err:'',imp:null,impMsg:'',impErr:false,counting:false,open:'',movs:[],cierres:[],ini:'',cnt:'',mpApp:'',mvTipo:'compra',mimp:null,mimpMsg:'',mimpErr:false,provs:[],saldos:{},dias:[],top:[],per:'semana',pvimp:null,pvMsg:'',pvErr:false,mvProv:'',pq:'',cobro:false,paga:'',clientes:[],sfiado:{},fpagos:[],cta:'fiado',fq:'',cimp:null,cMsg:'',cErr:false,inf:'',itop:[],aum:null,inst:null};
 let chan=null;
 const SEL_V='id,user_id,monto,medio,detalle,creado,venta_items(producto_id,nombre,cantidad,precio)';
 
@@ -239,13 +244,13 @@ async function subirVenta(v){
   let cid=null;
   if(v.medio==='fiado'&&v.detalle){cid=await clienteId(v.detalle);if(cid==='offline')return 'offline';}
   const r=await conTiempo(sb.rpc('registrar_venta',{p_negocio:v.negocio_id,p_medio:v.medio,p_detalle:v.detalle||'',p_items:v.items,p_cliente:cid,p_id:v.id,p_creado:v.creado}),'registrar la venta');
-  if(r?.error){const red=esRed(r.error)||esRed(S.err);const msg=r.error.message||S.err;S.err='';if(red)return 'offline';S.ultErr=msg;return 'error'}
+  if(r?.error){const red=esRed(r.error)||esRed(S.err)||/jwt|token|expired|401|auth/i.test(r.error.message||'');const msg=r.error.message||S.err;S.err='';if(red)return 'offline';S.ultErr=msg;return 'error'}
   return 'ok';
 }
 let sincronizando=false;
 async function sincronizar(){
   if(sincronizando||!S.neg||!navigator.onLine)return;let c=leerCola();if(!c.length)return;
-  sincronizando=true;let subidas=0;
+  sincronizando=true;try{await sb.auth.getSession()}catch(e){}let subidas=0;
   for(const v of c){const res=await subirVenta(v);if(res==='offline')break;
     c=leerCola().filter(x=>x.id!==v.id);guardarCola(c);
     if(res==='ok'){subidas++;const e=S.ventas.find(x=>x.id===v.id);if(e)delete e.pend}
@@ -311,7 +316,7 @@ function suscribir(){
     .on('postgres_changes',{event:'*',schema:'public',table:'cierres',filter:'negocio_id=eq.'+S.neg.id},p=>{if(p.eventType==='INSERT'&&p.new.user_id!==S.user.id)toast(`${quien(p.new.user_id)} cerró la caja`);cargarCaja().then(()=>render(true))})
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'negocios',filter:'id=eq.'+S.neg.id},p=>{if(p.new){['secciones','plan_hasta','nombre','margen_obj'].forEach(k=>{if(k in p.new)S.neg[k]=p.new[k]});guardarFoto();render(true)}})
     .on('postgres_changes',{event:'*',schema:'public',table:'productos',filter:'negocio_id=eq.'+S.neg.id},()=>{cargarProductos().then(()=>render(true))})
-    .subscribe(st=>{S.live=st==='SUBSCRIBED';const l=document.getElementById('live');if(l){l.classList.toggle('off',!S.live);l.textContent=S.live?'En vivo':'Conectando…'}});
+    .subscribe(st=>{S.live=st==='SUBSCRIBED';const l=document.getElementById('live');if(l){const on=S.live&&navigator.onLine;l.classList.toggle('off',!on);l.textContent=!navigator.onLine?'Sin internet':S.live?'En vivo':'Conectando…'}});
 }
 const quien=id=>{const m=S.miembros.find(x=>x.user_id===id);return m?(m.nombre||(m.rol==='dueno'?'Dueño':'Empleado')):'Alguien'};
 const ttot=()=>S.ticket.reduce((a,l)=>a+l.cant*l.precio,0);
@@ -604,6 +609,16 @@ function impView(){
   return `<div class="card"><h2>Cargar productos desde Excel</h2><p class="hint">Subí un archivo .xlsx o .csv. La primera fila tiene que tener los títulos: <b>Producto</b> (obligatoria) y, si las tenés, <b>Costo, Precio, Unidad</b> (kg o unidad), <b>Stock, Mínimo</b> y <b>Proveedor</b>. Si falta el precio, se calcula con el margen. Los productos que ya existen se actualizan.</p>
   <input type="file" id="imp-f" accept=".xlsx,.csv,.txt">${S.impMsg?`<div class="${S.impErr?'err':'ok'}">${esc(S.impMsg)}</div>`:''}${body}</div>`;
 }
+const esApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const esIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function tarjetaInstalar(cerrable){
+  if(esApp())return '';
+  if(cerrable){let x=0;try{x=+localStorage.getItem('mostrador-inst-no')||0}catch(e){}if(Date.now()-x<7*864e5)return ''}
+  const txt='Queda con su ícono en este equipo, abre más rápido y funciona aunque se corte internet.';
+  if(S.inst)return `<div class="card plan"><b>Instalá Mostrador como app.</b> <span class="m">${txt}</span><div class="row2" style="margin-top:10px">${cerrable?'<button class="btn sm sec" id="inst-no">Ahora no</button>':''}<button class="btn sm" id="inst-ok">Instalar app</button></div></div>`;
+  if(esIOS())return `<div class="card plan"><b>Instalá Mostrador como app.</b> <span class="m">${txt}</span><p class="m" style="margin:8px 0 0">En Safari tocá <b>Compartir</b> (el cuadrado con la flecha) y después <b>“Agregar a inicio”</b>.</p>${cerrable?'<button class="x" id="inst-no">Ahora no</button>':''}</div>`;
+  return cerrable?'':`<div class="card"><h3>Instalar la app</h3><p class="m">${txt} En Android abrila con Chrome y tocá el menú <b>⋮</b> → <b>“Instalar aplicación”</b> (o “Agregar a pantalla principal”). En la computadora, el ícono de instalar aparece en la barra de direcciones de Chrome o Edge.</p></div>`;
+}
 function ajustes(){
   return `<div class="card"><h2>Secciones de la app</h2><p class="hint">La app arranca simple: Vender, Caja y Fiado. Activá lo demás cuando lo necesites. Lo que ocultes sigue funcionando por detrás (por ejemplo, el stock se sigue descontando).</p>
   <ul class="list">${SECC.map(([k,n,dsc])=>`<li><div><div><b>${n}</b></div><div class="m">${dsc}</div></div><button class="btn sm ${tiene(k)?'sec':''}" style="width:auto;flex:none" data-${tiene(k)?'secoff':'secon'}="${k}">${tiene(k)?'Ocultar':'Activar'}</button></li>`).join('')}</ul></div>`;
@@ -642,7 +657,7 @@ function principal(){
   else if(S.tab==='caja')body=caja();
   else if(S.tab==='cuentas')body=cuentas();
   else if(S.tab==='resumen')body=resumen();
-  else if(S.tab==='equipo')body=ajustes()+equipo();
+  else if(S.tab==='equipo')body=tarjetaInstalar(false)+ajustes()+equipo();
   else if(d)body=`<div class="cols two"><div class="pane ${S.tab==='vender'?'on':''}">${vender()}</div><div class="pane ${S.tab==='panel'?'on':''}">${panel()}</div></div>`;
   else body=vender();
   const nav=t=>`<nav class="${t}">${(t==='toptabs'?topt:tabs).map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}">${n}</button>`).join('')}</nav>`;
@@ -650,7 +665,7 @@ function principal(){
   const aviso=d&&dp<=5?`<div class="card plan"><b>${dp<=1?'Tu plan vence hoy':`Te quedan ${dp} días de uso`}.</b> Activá la suscripción de ${PRECIO} por mes para no perder el acceso.<div style="margin-top:10px">${botonPago()}</div></div>`:'';
   const hoyD=new Date(),mk=mesAnt(isoDia(hoyD).slice(0,7));let visto=true;try{visto=localStorage.getItem('mostrador-inf-'+mk)==='1'}catch(e){}
   const avInf=d&&hoyD.getDate()<=7&&!visto&&S.tab!=='resumen'?`<div class="card plan" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Ya está tu informe de ${nomMes(mk)}.</b> Cuánto vendiste, cuánto te quedó y qué hacer este mes.</span><button class="btn sm" data-verinf="${mk}" style="width:auto">Ver informe</button></div>`:'';
-  return header()+`<main>${nav('toptabs')}${aviso}${avInf}${S.tab==='vender'&&!avInf&&!aviso?sugerencia():''}${body}</main>${nav('tabs')}`;
+  return header()+`<main>${nav('toptabs')}${aviso}${avInf}${S.tab==='vender'&&!avInf&&!aviso?(tarjetaInstalar(true)||sugerencia()):''}${body}</main>${nav('tabs')}`;
 }
 function vistaAuth(){
   const e=S.authMode==='entrar';
@@ -969,6 +984,8 @@ app.addEventListener('click',async e=>{
   if(d.secon){b.disabled=true;await setSec(d.secon,true);return}
   if(d.secoff){b.disabled=true;await setSec(d.secoff,false);return}
   if(d.secno){try{localStorage.setItem('mostrador-sug-'+S.neg.id+'-'+d.secno,String(Date.now()))}catch(e){}render(true);return}
+  if(b.id==='inst-ok'&&S.inst){const ev=S.inst;S.inst=null;ev.prompt();try{await ev.userChoice}catch(e){}render(true);return}
+  if(b.id==='inst-no'){try{localStorage.setItem('mostrador-inst-no',String(Date.now()))}catch(e){}render(true);return}
   /* fiado */
   if(d.cta){S.cta=d.cta;S.open='';render(true);return}
   if(b.id==='nc-ok'){const n=document.getElementById('nc-n').value.trim();if(!n){document.getElementById('nc-n').focus();return}if(cliPorNombre(n)){toast('Ya existe un cliente con ese nombre');return}b.disabled=true;
@@ -1050,8 +1067,11 @@ programarMedianoche();
 
 /* ===== Arranque y sesión ===== */
 let booted=false;
+function sesionGuardada(){try{for(const k of Object.keys(localStorage))if(/^sb-.*-auth-token$/.test(k)){const v=JSON.parse(localStorage.getItem(k));const u=v?.user||v?.currentSession?.user;if(u)return u}}catch(e){}return null}
+let arranqueSinRed=false;
 async function alCambiarSesion(session){
-  const u=session?.user||null;
+  let u=session?.user||null;
+  if(!u&&!navigator.onLine){const g=sesionGuardada();if(g){u=g;S.user=u;if(usarFoto()){arranqueSinRed=true;booted=true;render();return}}}
   if(u&&S.user&&u.id===S.user.id&&booted)return;
   S.user=u;S.neg=null;S.err='';
   if(u){app.innerHTML='<main><p class="hint">Cargando tu negocio…</p></main>';await conTiempo(cargarNegocio(),'cargar tu negocio')}
@@ -1064,7 +1084,12 @@ sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>alCambiarSesion(session)
 setTimeout(()=>{if(!booted)app.innerHTML=`<header class="awn"><div class="top"><div class="brand">Mostrador</div></div></header><main><div class="card auth"><h2>No pudo arrancar</h2><p>Cerrá las otras pestañas de Mostrador que tengas abiertas (en la computadora y en el celular) y tocá Recargar.</p><button class="btn red" onclick="location.reload()">Recargar</button></div></main>`},10000);
 const refrescar=async()=>{if(S.neg&&navigator.onLine){await Promise.all([sb.from('negocios').select('secciones,plan_hasta').eq('id',S.neg.id).single().then(r=>{if(r&&!r.error&&r.data)Object.assign(S.neg,r.data)}),cargarVentas(),cargarStock(),cargarCaja(),cargarProveedores(),cargarClientes(),S.tab==='resumen'?cargarResumen():null]);render(true)}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refrescar()});
-window.addEventListener('online',async()=>{toast('Volvió la conexión');await sincronizar();refrescar()});
+window.addEventListener('online',async()=>{toast('Volvió la conexión');
+  if(arranqueSinRed){arranqueSinRed=false;try{const {data}=await sb.auth.getSession();if(data?.session){booted=false;S.user=null;await alCambiarSesion(data.session);return}}catch(e){}}
+  if(S.neg&&!chan)suscribir();await sincronizar();refrescar()});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.inst=e;if(S.neg)render(true)});
+window.addEventListener('appinstalled',()=>{S.inst=null;toast('¡Listo! Mostrador quedó instalada.');if(S.neg)render(true)});
+if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.href))navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.addEventListener('offline',()=>{toast('Sin internet: podés seguir vendiendo, las ventas se guardan en este equipo.');if(S.neg)render(true)});
 setInterval(()=>{if(S.neg&&leerCola().length)sincronizar()},20000);
 }
