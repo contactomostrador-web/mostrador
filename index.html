@@ -151,7 +151,7 @@ kbd{display:inline-block;min-width:20px;padding:0 5px;border:1px solid var(--lin
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .tile{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:76px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:600 14px/1.25 Inter,sans-serif;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .tile b{color:var(--red);font-size:15px}.tile:active{transform:scale(.97)}
-.tile.suelto{border-style:dashed}#kd>summary{display:none}
+.tile.suelto{border-style:dashed}#kd>summary{display:none}.suelto-b{border-style:dashed;margin-bottom:12px}
 @media(max-width:899px){header.chico .split,header.chico .legend{display:none}header.chico .hero{padding-bottom:6px}header.chico .tot{font-size:34px}header.chico .sub{margin-bottom:0}}.tile.suelto b{color:var(--mute)}
 .dr{min-height:56px}.drr{display:flex;align-items:center;gap:10px}.plus{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;font-style:normal;font-weight:700}
 .ticket .dh{display:flex;justify-content:space-between;align-items:center}.ticket h3{margin:4px 0}
@@ -375,15 +375,13 @@ function masVendidos(n){
 }
 function vender(){
   const tot=ttot(),cant=S.ticket.reduce((a,l)=>a+(l.unidad==='kg'?1:l.cant),0);
-  const tiles=masVendidos(8);
   return `${S.cobro?cobroModal(tot):''}<div class="card venta">
   <div class="qwrap"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
   <input id="q" type="search" autocomplete="off" enterkeyhint="done" placeholder="Buscar producto…" value="${esc(S.q)}" aria-label="Buscar producto"></div>
   <p class="kbhelp"><b>Teclado:</b> <kbd>F2</kbd> buscar · escribí y <kbd>Enter</kbd> agrega · <kbd>↑</kbd><kbd>↓</kbd> elegir · <kbd>3*yerba</kbd> cantidad · un número + <kbd>Enter</kbd> = monto suelto · <kbd>Supr</kbd> quita el último · <kbd>+</kbd><kbd>−</kbd> cantidad · <kbd>Enter</kbd> con el buscador vacío = <b>cobrar</b></p>
   <div class="drop hide" id="drop">${S.productos.map(p=>`<button class="dr" data-add="${p.id}" data-n="${esc(norm(p.nombre))}"><span>${esc(p.nombre)}</span><span class="drr"><b class="num">${fmt(p.precio)}${p.unidad==='kg'?'/kg':''}</b><i class="plus">+</i></span></button>`).join('')}<button class="dr hide" id="qa-go" style="color:var(--red)"></button></div>
   <div class="hide" id="qa"><div class="row2"><div><label for="qa-p">Precio de venta</label><input id="qa-p" inputmode="numeric"></div>${S.rol==='dueno'?'<div><label for="qa-c">Costo (opcional)</label><input id="qa-c" inputmode="numeric"></div>':''}</div><button class="btn sm" id="qa-ok" style="margin:8px 0 12px">Guardar y sumar al ticket</button></div>
-  <div id="tiles"><div class="m tiles-t">${tiles.length?'Tocá para sumar':'Cargá tus productos en Productos o usá Monto suelto'}</div>
-  <div class="tiles">${tiles.map(p=>`<button class="tile" data-add="${p.id}"><span>${esc(p.nombre)}</span><b class="num">${fmt(p.precio)}${p.unidad==='kg'?'/kg':''}</b></button>`).join('')}<button class="tile suelto" id="t-suelto"><span>Monto suelto</span><b>$ ··· </b></button></div></div>
+  <div id="tiles"><button class="btn sec suelto-b" id="t-suelto">+ Monto suelto (sin producto)</button></div>
   <details id="kd" ${S.kd?'open':''}><summary>Monto suelto (sin producto)</summary>
   <div class="disp" style="margin-top:10px"><span class="m">Monto</span><span class="amt" id="amt">${fmt(S.entry)}</span></div>
   <div class="keys">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k=>`<button class="k" data-key="${k}">${k}</button>`).join('')}</div>
