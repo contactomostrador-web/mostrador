@@ -688,7 +688,7 @@ function principal(){
   const dp=diasPlan();
   const aviso=d&&dp<=5?`<div class="card plan"><b>${dp<=1?'Tu plan vence hoy':`Te quedan ${dp} días de uso`}.</b> Activá la suscripción de ${PRECIO} por mes para no perder el acceso.<div style="margin-top:10px">${botonPago()}</div></div>`:'';
   const hoyD=new Date(),mk=mesAnt(isoDia(hoyD).slice(0,7));let visto=true;try{visto=localStorage.getItem('mostrador-inf-'+mk)==='1'}catch(e){}
-  const avInf=d&&hoyD.getDate()<=7&&!visto&&S.tab!=='resumen'?`<div class="card plan" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Ya está tu informe de ${nomMes(mk)}.</b> Cuánto vendiste, cuánto te quedó y qué hacer este mes.</span><button class="btn sm" data-verinf="${mk}" style="width:auto">Ver informe</button></div>`:'';
+  const avInf=d&&hoyD.getDate()<=7&&!visto&&S.tab!=='resumen'?`<div class="card plan" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Ya está tu informe de ${nomMes(mk)}.</b> Cuánto vendiste, cuánto te quedó y qué hacer este mes.</span><span style="display:flex;gap:8px"><button class="btn sm sec" data-infno="${mk}" style="width:auto">Cerrar</button><button class="btn sm" data-verinf="${mk}" style="width:auto">Ver informe</button></span></div>`:'';
   return header()+`<main>${nav('toptabs')}${aviso}${avInf}${S.tab==='vender'&&!avInf&&!aviso?(tarjetaInstalar(true)||sugerencia()):''}${body}</main>${nav('tabs')}`;
 }
 function vistaAuth(){
@@ -1032,6 +1032,7 @@ app.addEventListener('click',async e=>{
     catch(err){S.cMsg='No se pudo importar: '+(err.message||err);S.cErr=true}
     await cargarClientes();render(true);return}
   /* resumen */
+  if(d.infno){try{localStorage.setItem('mostrador-inf-'+d.infno,'1')}catch(e){}render(true);return}
   if(d.verinf){try{localStorage.setItem('mostrador-inf-'+d.verinf,'1')}catch(e){}S.tab='resumen';S.inf='mespas';render();await Promise.all([cargarResumen(),cargarInforme()]);render(true);return}
   if(d.inf!==undefined){S.inf=d.inf;if(S.inf){render(true);await cargarInforme()}render(true);window.scrollTo(0,0);return}
   if(b.id==='inf-print'){imprimirInforme();return}
