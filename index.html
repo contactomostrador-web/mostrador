@@ -167,6 +167,8 @@ kbd{display:inline-block;min-width:20px;padding:0 5px;border:1px solid var(--lin
 @keyframes swl{from{opacity:.3;transform:translateX(40px)}}@keyframes swr{from{opacity:.3;transform:translateX(-40px)}}
 main.sw-l{animation:swl .25s ease}main.sw-r{animation:swr .25s ease}
 @media (prefers-reduced-motion:reduce){main.sw-l,main.sw-r{animation:none}}
+.planes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}.plansel{text-align:left;display:grid;gap:4px;padding:12px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}.plansel[aria-pressed="true"]{border-color:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 18%,transparent)}.plansel .num{font-weight:800}.plansel small{color:var(--mute);font-size:12px;line-height:1.35}.tag.ok{background:#e5f4e4;color:#1f6b40}
+@media(max-width:380px){.planes{grid-template-columns:1fr}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
@@ -204,7 +206,7 @@ async function conTiempo(p,que){
 }
 
 let S={user:null,neg:null,rol:null,miembros:[],productos:[],costos:{},stock:{},ventas:[],tab:'vender',ptab:'lista',
-  ticket:[],entry:0,medio:'efectivo',q:'',live:false,authMode:'entrar',msg:'',err:'',imp:null,impMsg:'',impErr:false,counting:false,open:'',movs:[],cierres:[],ini:'',cnt:'',mpApp:'',mvTipo:'compra',mimp:null,mimpMsg:'',mimpErr:false,provs:[],saldos:{},dias:[],top:[],per:'semana',pvimp:null,pvMsg:'',pvErr:false,mvProv:'',pq:'',cobro:false,paga:'',clientes:[],sfiado:{},fpagos:[],cta:'fiado',fq:'',cimp:null,cMsg:'',cErr:false,inf:'',itop:[],aum:null,inst:null,cli:null,cliData:null};
+  ticket:[],entry:0,medio:'efectivo',q:'',live:false,authMode:'entrar',msg:'',err:'',imp:null,impMsg:'',impErr:false,counting:false,open:'',movs:[],cierres:[],ini:'',cnt:'',mpApp:'',mvTipo:'compra',mimp:null,mimpMsg:'',mimpErr:false,provs:[],saldos:{},dias:[],top:[],per:'semana',pvimp:null,pvMsg:'',pvErr:false,mvProv:'',pq:'',cobro:false,paga:'',clientes:[],sfiado:{},fpagos:[],cta:'fiado',fq:'',cimp:null,cMsg:'',cErr:false,inf:'',itop:[],aum:null,inst:null,cli:null,cliData:null,planSel:'basico'};
 let chan=null;
 const SEL_V='id,user_id,monto,medio,detalle,creado,venta_items(producto_id,nombre,cantidad,precio)';
 
@@ -237,7 +239,8 @@ function sugerencia(){
   return `<div class="card plan"><b>${s[3]}</b> <span class="m">${s[2]}</span><div class="row2" style="margin-top:10px"><button class="btn sm sec" data-secno="${s[0]}">Ahora no</button><button class="btn sm" data-secon="${s[0]}">Activar ${s[1]}</button></div></div>`;
 }
 async function cargarNegocio(){
-  let {data,error}=await sb.from('miembros').select('rol,nombre,negocio_id,negocios(id,nombre,codigo,margen_obj,plan_hasta,creado,secciones)').eq('user_id',S.user.id).order('creado');
+  let {data,error}=await sb.from('miembros').select('rol,nombre,negocio_id,negocios(id,nombre,codigo,margen_obj,plan_hasta,creado,secciones,plan,mp_estado)').eq('user_id',S.user.id).order('creado');
+  if(error&&/secciones|creado|column/i.test(error.message||''))({data,error}=await sb.from('miembros').select('rol,nombre,negocio_id,negocios(id,nombre,codigo,margen_obj,plan_hasta,creado,secciones)').eq('user_id',S.user.id).order('creado'));
   if(error&&/secciones|creado|column/i.test(error.message||''))({data,error}=await sb.from('miembros').select('rol,nombre,negocio_id,negocios(id,nombre,codigo,margen_obj,plan_hasta)').eq('user_id',S.user.id).order('creado'));
   if(error){if(esRed(error)&&usarFoto()){S.err='';return}S.err='No pude leer tus negocios: '+error.message;return}
   const m=(data||[])[0];
@@ -338,7 +341,7 @@ function suscribir(){
     .on('postgres_changes',{event:'*',schema:'public',table:'clientes',filter:'negocio_id=eq.'+S.neg.id},()=>{cargarClientes().then(()=>render(true))})
     .on('postgres_changes',{event:'*',schema:'public',table:'proveedores',filter:'negocio_id=eq.'+S.neg.id},()=>{cargarProveedores().then(()=>render(true))})
     .on('postgres_changes',{event:'*',schema:'public',table:'cierres',filter:'negocio_id=eq.'+S.neg.id},p=>{if(p.eventType==='INSERT'&&p.new.user_id!==S.user.id)toast(`${quien(p.new.user_id)} cerró la caja`);cargarCaja().then(()=>render(true))})
-    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'negocios',filter:'id=eq.'+S.neg.id},p=>{if(p.new){['secciones','plan_hasta','nombre','margen_obj'].forEach(k=>{if(k in p.new)S.neg[k]=p.new[k]});guardarFoto();render(true)}})
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'negocios',filter:'id=eq.'+S.neg.id},p=>{if(p.new){['secciones','plan_hasta','nombre','margen_obj','plan','mp_estado'].forEach(k=>{if(k in p.new)S.neg[k]=p.new[k]});guardarFoto();render(true)}})
     .on('postgres_changes',{event:'*',schema:'public',table:'productos',filter:'negocio_id=eq.'+S.neg.id},()=>{cargarProductos().then(()=>render(true))})
     .subscribe(st=>{S.live=st==='SUBSCRIBED';const l=document.getElementById('live');if(l){const on=S.live&&navigator.onLine;l.classList.toggle('off',!on);l.textContent=!navigator.onLine?'Sin internet':S.live?'En vivo':'Conectando…'}});
 }
@@ -704,13 +707,27 @@ function equipo(){
   ${otros.length?'':'<p class="m" style="margin-top:8px">Todavía no se sumó nadie más. Cuando alguien use el código, aparece acá.</p>'}</div>`;
 }
 function diasPlan(){return S.neg?.plan_hasta?Math.ceil((new Date(S.neg.plan_hasta)-Date.now())/864e5):99}
+const PLANES={basico:['Básico','$10.000','La app completa, informe automático y ayuda por WhatsApp.'],acompanado:['Acompañado','$25.000','Todo lo del Básico, más cambio de precios a pedido y una llamada por mes.']};
+function suscribirCard(){
+  return `<div class="planes">${Object.entries(PLANES).map(([k,p])=>`<button class="plansel" data-plansel="${k}" aria-pressed="${S.planSel===k}"><b>${p[0]}</b><span class="num">${p[1]} <small>por mes</small></span><small>${p[2]}</small></button>`).join('')}</div>
+  <label for="mp-mail">Mail con el que entrás a Mercado Pago</label><input id="mp-mail" type="email" autocomplete="email" value="${esc(S.user.email||'')}">
+  <button class="btn red" id="suscribir" style="margin-top:12px">Suscribirme con Mercado Pago</button>
+  <p class="m" style="margin-top:8px">Se cobra una vez por mes y se activa sola apenas se acredita el pago. La cancelás cuando quieras desde Mercado Pago.</p>`;
+}
+function planInfo(){
+  const dp=diasPlan(),hasta=new Date(S.neg.plan_hasta).toLocaleDateString('es-AR',{day:'numeric',month:'long'}),e=S.neg.mp_estado;
+  const est=e==='authorized'?'<span class="tag ok">Suscripción activa</span>':e==='pending'?'<span class="tag">Esperando el pago</span>':e==='paused'?'<span class="tag bad">Suscripción pausada</span>':e==='cancelled'?'<span class="tag bad">Suscripción cancelada</span>':'<span class="tag">Prueba gratis</span>';
+  return `<div class="card"><h2>Tu plan</h2><div class="kv"><span>Plan ${esc((PLANES[S.neg.plan||'basico']||PLANES.basico)[0])}</span>${est}</div>
+  ${S.neg.plan_hasta?`<div class="kv"><span>${dp>=0?'Activo hasta':'Venció el'}</span><b>${hasta}</b></div>`:''}
+  ${e==='authorized'?'<p class="m">Se renueva solo cada mes. Para cambiar de plan o cancelar, escribinos por WhatsApp.</p>':suscribirCard()}</div>`;
+}
 function botonPago(){return MP_LINK?`<a class="btn red" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${MP_LINK}" target="_blank" rel="noopener">Suscribirme por ${PRECIO} al mes</a>`:'<p class="m">El link de pago se habilita en breve.</p>'}
 function vistaPlanVencido(){
   const d=S.rol==='dueno';
   return `<header class="awn"><div class="top"><div class="brand">Mostrador</div><div class="who">${esc(S.neg.nombre)}<button id="salir">Salir</button></div></div></header>
   <main><div class="auth card"><h2>${d?'Tu período de uso terminó':'El negocio no tiene el plan activo'}</h2>
-  ${d?`<p>Para seguir usando Mostrador, activá la suscripción de <b>${PRECIO} por mes</b> con Mercado Pago. Tus datos (ventas, productos, stock y caja) quedan guardados.</p>
-  <p class="m">Pagá con el mismo mail de tu cuenta (<b>${esc(S.user.email)}</b>) así lo identificamos. Se activa dentro del día.</p>${botonPago()}`
+  ${d?`<p>Para seguir usando Mostrador, elegí tu plan y suscribite con Mercado Pago. Tus datos (ventas, productos, stock, caja y fiado) quedan guardados.</p>
+${suscribirCard()}`
   :'<p>Avisale al dueño del negocio que active la suscripción para seguir vendiendo con Mostrador.</p>'}
   <button class="btn sec" id="recargar" style="margin-top:12px">Ya pagué, volver a revisar</button></div></main>`;
 }
@@ -733,12 +750,12 @@ function principal(){
   else if(S.tab==='caja')body=caja();
   else if(S.tab==='cuentas')body=cuentas();
   else if(S.tab==='resumen')body=resumen();
-  else if(S.tab==='equipo')body=tarjetaInstalar(false)+ajustes()+equipo();
+  else if(S.tab==='equipo')body=planInfo()+tarjetaInstalar(false)+ajustes()+equipo();
   else if(d)body=`<div class="cols two"><div class="pane ${S.tab==='vender'?'on':''}">${vender()}</div><div class="pane ${S.tab==='panel'?'on':''}">${panel()}</div></div>`;
   else body=vender();
   const nav=t=>`<nav class="${t}">${(t==='toptabs'?topt:tabs).map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}">${n}</button>`).join('')}</nav>`;
   const dp=diasPlan();
-  const aviso=d&&dp<=5?`<div class="card plan"><b>${dp<=1?'Tu plan vence hoy':`Te quedan ${dp} días de uso`}.</b> Activá la suscripción de ${PRECIO} por mes para no perder el acceso.<div style="margin-top:10px">${botonPago()}</div></div>`:'';
+  const aviso=d&&dp<=5?`<div class="card plan"><b>${dp<=1?'Tu plan vence hoy':`Te quedan ${dp} días de uso`}.</b> Activá la suscripción para no perder el acceso.<div style="margin-top:10px"><button class="btn red sm" data-tab="equipo" style="width:auto">Activar suscripción</button></div></div>`:'';
   const hoyD=new Date(),mk=mesAnt(isoDia(hoyD).slice(0,7));let visto=true;try{visto=localStorage.getItem('mostrador-inf-'+mk)==='1'}catch(e){}
   const avInf=d&&hoyD.getDate()<=7&&!visto&&S.tab!=='resumen'?`<div class="card plan" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Ya está tu informe de ${nomMes(mk)}.</b> Cuánto vendiste, cuánto te quedó y qué hacer este mes.</span><span style="display:flex;gap:8px"><button class="btn sm sec" data-infno="${mk}" style="width:auto">Cerrar</button><button class="btn sm" data-verinf="${mk}" style="width:auto">Ver informe</button></span></div>`:'';
   return header()+`<main>${nav('toptabs')}${aviso}${avInf}${S.tab==='vender'&&!avInf&&!aviso?(tarjetaInstalar(true)||sugerencia()):''}${body}</main>${nav('tabs')}`;
@@ -984,6 +1001,14 @@ app.addEventListener('change',async e=>{
 app.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.auth){S.authMode=d.auth;S.err='';S.msg='';render();return}
+  if(d.plansel){S.planSel=d.plansel;document.querySelectorAll('[data-plansel]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.plansel===S.planSel));return}
+  if(b.id==='suscribir'){const mail=(document.getElementById('mp-mail')?.value||'').trim();if(!/^\S+@\S+\.\S+$/.test(mail)){toast('Revisá el mail de Mercado Pago');document.getElementById('mp-mail')?.focus();return}
+    b.disabled=true;b.textContent='Abriendo Mercado Pago…';
+    try{const {data,error}=await sb.functions.invoke('mp-suscribir',{body:{negocio:S.neg.id,plan:S.planSel,email:mail}});
+      if(error||!data?.url){let msg=data?.error;try{msg=msg||(await error?.context?.json())?.error}catch(e){}throw new Error(msg||error?.message||'sin link')}
+      location.href=data.url}
+    catch(err){b.disabled=false;b.textContent='Suscribirme con Mercado Pago';toast('No se pudo abrir el pago automático ('+(err.message||err)+'). Te abro el link manual.');if(MP_LINK)window.open(MP_LINK,'_blank','noopener')}
+    return}
   if(b.id==='recargar'){app.innerHTML='<main><p class="hint">Revisando…</p></main>';await cargarNegocio();render();return}
   if(b.id==='salir'){if(chan)sb.removeChannel(chan);await sb.auth.signOut();return}
   if(b.id==='crear'){const n=document.getElementById('nn').value.trim(),m=document.getElementById('nm').value.trim();if(!n){document.getElementById('nn').focus();return}S.err='';
@@ -1190,11 +1215,12 @@ async function alCambiarSesion(session){
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>alCambiarSesion(session),0)});
 // Si en 10 segundos no arrancó, se avisa en vez de quedarse en "Cargando…"
 setTimeout(()=>{if(!booted)app.innerHTML=`<header class="awn"><div class="top"><div class="brand">Mostrador</div></div></header><main><div class="card auth"><h2>No pudo arrancar</h2><p>Cerrá las otras pestañas de Mostrador que tengas abiertas (en la computadora y en el celular) y tocá Recargar.</p><button class="btn red" onclick="location.reload()">Recargar</button></div></main>`},10000);
-const refrescar=async()=>{if(S.neg&&navigator.onLine){await Promise.all([sb.from('negocios').select('secciones,plan_hasta').eq('id',S.neg.id).single().then(r=>{if(r&&!r.error&&r.data)Object.assign(S.neg,r.data)}),cargarVentas(),cargarStock(),cargarCaja(),cargarProveedores(),cargarClientes(),S.tab==='resumen'?cargarResumen():null]);render(true)}};
+const refrescar=async()=>{if(S.neg&&navigator.onLine){await Promise.all([sb.from('negocios').select('*').eq('id',S.neg.id).single().then(r=>{if(r&&!r.error&&r.data)Object.assign(S.neg,r.data)}),cargarVentas(),cargarStock(),cargarCaja(),cargarProveedores(),cargarClientes(),S.tab==='resumen'?cargarResumen():null]);render(true)}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refrescar()});
 window.addEventListener('online',async()=>{toast('Volvió la conexión');
   if(arranqueSinRed){arranqueSinRed=false;try{const {data}=await sb.auth.getSession();if(data?.session){booted=false;S.user=null;await alCambiarSesion(data.session);return}}catch(e){}}
   if(S.neg&&!chan)suscribir();await sincronizar();refrescar()});
+if(/[?&]pago=ok/.test(location.search)){try{history.replaceState(null,'',location.pathname)}catch(e){}setTimeout(()=>toast('¡Gracias! Estamos confirmando tu pago con Mercado Pago. La cuenta se activa sola en unos minutos.'),1500)}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.inst=e;if(S.neg)render(true)});
 window.addEventListener('appinstalled',()=>{S.inst=null;toast('¡Listo! Mostrador quedó instalada.');if(S.neg)render(true)});
 if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.href))navigator.serviceWorker.register('sw.js').catch(()=>{});
