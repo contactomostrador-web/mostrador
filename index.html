@@ -171,6 +171,7 @@ main.sw-l{animation:swl .25s ease}main.sw-r{animation:swr .25s ease}
 @media(max-width:380px){.planes{grid-template-columns:1fr}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/config.js"></script>
 </head>
 <body>
 <div id="app"><header class="awn"><div class="top"><div class="brand">Mostrador</div></div></header><main><p class="hint">Cargando…</p></main></div>
@@ -948,7 +949,7 @@ app.addEventListener('submit',async e=>{
   const em=document.getElementById('am').value.trim(),pw=document.getElementById('ap').value;
   const r=S.authMode==='entrar'?await sb.auth.signInWithPassword({email:em,password:pw}):await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.href.split('#')[0]}});
   if(r.error){S.err=r.error.message==='Invalid login credentials'?'Mail o contraseña incorrectos.':r.error.message;render();return}
-  if(S.authMode==='crear'&&!r.data.session){S.msg='Te mandamos un mail para confirmar la cuenta. Abrilo, confirmá y después entrá.';S.authMode='entrar';render();return}
+  if(S.authMode==='crear'&&window.mostradorEvento)mostradorEvento('CompleteRegistration');if(S.authMode==='crear'&&!r.data.session){S.msg='Te mandamos un mail para confirmar la cuenta. Abrilo, confirmá y después entrá.';S.authMode='entrar';render();return}
 });
 function infoFiado(n){const el=document.getElementById('fi-info');if(!el)return;const c=cliPorNombre(n||'');if(!n.trim()){el.textContent='';return}
   if(c){const s=S.sfiado[c.id];el.textContent=s&&s.deuda>0?`Ya debe ${fmt(s.deuda)}${s.desde?' desde hace '+Math.max(0,Math.floor((Date.now()-new Date(s.desde))/864e5))+' días':''}.`:'Cliente al día.'}else el.textContent='Cliente nuevo: se crea al confirmar.'}
