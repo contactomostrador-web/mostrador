@@ -560,6 +560,7 @@ function fiado(){
   <div class="kv"><span>Total en la calle</span><span class="big" style="color:${tot>0?'var(--fi)':'var(--ef)'}">${fmt(tot)}</span></div>
   <div class="m">${con.length} ${con.length===1?'cliente debe':'clientes deben'}${viejos.length?` · <b style="color:var(--red)">${viejos.length} hace más de 15 días</b>`:''}</div></div>
   <details class="card"><summary style="color:var(--ink);font-weight:600">+ Agregar cliente</summary>
+  ${('contacts' in navigator&&'ContactsManager' in window)?'<button class="btn red" id="nc-cont" style="margin:10px 0 4px">Elegir de mis contactos</button><p class="m" style="text-align:center;margin:6px 0 0">o cargalo a mano:</p>':''}
   <div class="row2"><div><label for="nc-n">Nombre</label><input id="nc-n" placeholder="Ej.: Marta (pasaje 5)"></div><div><label for="nc-t">Teléfono</label><input id="nc-t" inputmode="tel" placeholder="342 555-0000"></div></div>
   ${dd?'<label for="nc-d">Deuda que ya tiene (opcional)</label><input id="nc-d" inputmode="numeric" placeholder="0">':''}
   <button class="btn" id="nc-ok" style="margin-top:12px">Guardar cliente</button></details>
@@ -1158,6 +1159,11 @@ app.addEventListener('click',async e=>{
     const deu=num(document.getElementById('nc-d')?.value||0);
     const {error}=await sb.from('clientes').insert({negocio_id:S.neg.id,nombre:n,telefono:document.getElementById('nc-t').value.trim(),saldo_inicial:S.rol==='dueno'?deu:0});
     if(error){toast(error.message);b.disabled=false;return}await cargarClientes();render();toast('Cliente agregado');return}
+  if(b.id==='nc-cont'){try{const cs=await navigator.contacts.select(['name','tel'],{multiple:true});const vistos=new Set();const nuevos=cs.map(c=>({nombre:String((c.name&&c.name[0])||'').trim(),telefono:String((c.tel&&c.tel[0])||'').trim()})).filter(x=>x.nombre&&!cliPorNombre(x.nombre)&&!vistos.has(norm(x.nombre))&&vistos.add(norm(x.nombre)));
+    if(!nuevos.length){toast(cs.length?'Esos contactos ya estaban cargados':'No elegiste ningún contacto');return}
+    b.disabled=true;const {error}=await sb.from('clientes').insert(nuevos.map(x=>({negocio_id:S.neg.id,nombre:x.nombre,telefono:x.telefono,saldo_inicial:0})));b.disabled=false;
+    if(error){toast(error.message);return}await cargarClientes();render();toast(nuevos.length===1?'Cliente agregado':nuevos.length+' clientes agregados')}
+    catch(e){b.disabled=false;if(!e||e.name!=='AbortError')toast('No se pudieron leer los contactos')}return}
   if(d.cli!==undefined&&b.matches('[data-cli]')){S.cli=d.cli||null;S.open='';render(true);window.scrollTo(0,0);if(S.cli){await cargarCuenta(S.cli);render(true)}return}
   if(d.fpay){const id=d.fpay,m=num(document.getElementById('fp-'+id).value);if(!m){document.getElementById('fp-'+id).focus();return}b.disabled=true;
     const {error}=await sb.from('fiado_pagos').insert({negocio_id:S.neg.id,cliente_id:id,user_id:S.user.id,monto:m,medio:document.getElementById('fm-'+id).value});
