@@ -1301,7 +1301,7 @@ setInterval(()=>{if(S.neg&&leerCola().length)sincronizar()},20000);
   document.querySelectorAll('main .card').forEach(function(c){
    if(c.parentElement.closest('.card'))return;
    var hh=c.querySelector('h2,h3');var h=hh?hh.innerText.trim():'';var t=c.innerText.trim();
-   var q=['Tu día','Panel en vivo','Mes a mes'].indexOf(h)>=0||(h==='Ventas de hoy'&&tab!=='vender')||/^Cargar (compras, gastos y merma|clientes) desde Excel$/.test(t);
+   var q=['Tu día','Panel en vivo','Mes a mes'].indexOf(h)>=0||(h==='Ventas de hoy'&&tab!=='vender')||/^Cargar compras, gastos y merma desde Excel$/.test(t);
    c.classList.toggle('quitar',q);
   });
   document.querySelectorAll('main label').forEach(function(l){if(l.innerText.trim()==='Nota (opcional)'){l.classList.add('quitar');var i=document.getElementById(l.htmlFor)||l.nextElementSibling;if(i)i.classList.add('quitar')}});
