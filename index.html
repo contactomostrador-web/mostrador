@@ -172,6 +172,54 @@ main.sw-l{animation:swl .25s ease}main.sw-r{animation:swr .25s ease}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="/config.js"></script>
+<style id="mpstyle">
+/* ===== Estilo nuevo (referencia Mercado Pago) ===== */
+:root{--bg:light-dark(#f0f0f0,#121212);--card:light-dark(#fff,#1e1e1e);--line:light-dark(#ececec,#2c2c2c);--ink:light-dark(#1f1f1f,#f2f2f2);--mute:light-dark(#737373,#a3a3a3);--soft:light-dark(#fdeeec,#3a1f1b)}
+body{font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.awn{padding-bottom:46px}
+.awn::after{display:none}
+.brand{font:700 20px/1 Inter,sans-serif;letter-spacing:-.01em}
+.tot{font:600 clamp(34px,9vw,44px)/1.1 Inter,sans-serif;letter-spacing:-.02em}
+.awn .split,.awn .legend{display:none}
+.who button{text-decoration:none;font-weight:600}
+main{padding-top:0;margin-top:-30px;position:relative}
+h2{font:600 20px/1.25 Inter,sans-serif;letter-spacing:-.01em}
+h3{font:600 16px/1.3 Inter,sans-serif}
+.card{border:0;border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);padding:18px}
+.card.balance{border:0}
+.amt,.big,.bal,.num,.code,.cobrar-bar .amt{font-family:Inter,sans-serif;font-weight:600;letter-spacing:-.01em}
+.btn{border-radius:8px;font:600 16px Inter,sans-serif;min-height:50px}
+.btn.sec{background:var(--soft);color:var(--red);border:0}
+.mb{border-radius:999px;border:1px solid var(--line);font:500 15px Inter,sans-serif;background:var(--card)}
+.mb[aria-pressed=true]{border-color:var(--red);background:var(--soft);color:var(--red)}
+input,select{background:var(--card);border:1px solid light-dark(#d9d9d9,#3a3a3a);border-radius:8px}
+input:focus,select:focus{border-color:var(--red);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 15%,transparent)}
+#q{border:1px solid light-dark(#d9d9d9,#3a3a3a);border-radius:999px;font-size:17px;background:light-dark(#f5f5f5,#2a2a2a)}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.x{color:var(--red);text-decoration:none;font-weight:600}
+/* Caja registradora: teclado siempre abierto */
+#t-suelto{display:none}
+#kd{margin:4px 0 12px}
+#kd .disp{background:light-dark(#f7f7f7,#262626);border-radius:12px;padding:14px 16px;margin:0 0 10px}
+#kd .disp .amt{font-size:40px}
+#kd .keys{gap:8px}
+#kd .k{min-height:58px;border:0;border-radius:12px;background:light-dark(#f2f2f2,#2a2a2a);font:500 26px Inter,sans-serif}
+#kd .k:active{background:light-dark(#e2e2e2,#333)}
+#addm{background:var(--red);color:#fff;font-size:17px}
+/* Barra de abajo con íconos */
+nav.tabs{box-shadow:0 -1px 6px rgba(0,0,0,.06);border-top:0;overflow:visible}
+nav.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 11px Inter,sans-serif;min-height:62px}
+nav.tabs button::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+nav.tabs button[data-tab=vender]{--i:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'9'%20cy%3D'20'%20r%3D'1.5'%2F%3E%3Ccircle%20cx%3D'18'%20cy%3D'20'%20r%3D'1.5'%2F%3E%3Cpath%20d%3D'M2%203h3l2.5%2012h11l2-8H6.2'%2F%3E%3C%2Fsvg%3E")}nav.tabs button[data-tab=caja]{--i:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'2'%20y%3D'6'%20width%3D'20'%20height%3D'13'%20rx%3D'2'%2F%3E%3Ccircle%20cx%3D'12'%20cy%3D'12.5'%20r%3D'3'%2F%3E%3Cpath%20d%3D'M6%2010v5M18%2010v5'%2F%3E%3C%2Fsvg%3E")}nav.tabs button[data-tab=productos]{--i:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M20.6%2013.4%2013.4%2020.6a2%202%200%200%201-2.8%200L3%2013V3h10l7.6%207.6a2%202%200%200%201%200%202.8z'%2F%3E%3Ccircle%20cx%3D'7.5'%20cy%3D'7.5'%20r%3D'1.5'%2F%3E%3C%2Fsvg%3E")}nav.tabs button[data-tab=cuentas]{--i:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M4%204h12a2%202%200%200%201%202%202v14H6a2%202%200%200%201-2-2z'%2F%3E%3Cpath%20d%3D'M8%209h6M8%2013h6M18%208h2v12'%2F%3E%3C%2Fsvg%3E")}nav.tabs button[data-tab=resumen]{--i:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M4%2020V10M10%2020V4M16%2020v-7M22%2020H2'%2F%3E%3C%2Fsvg%3E")}
+nav.tabs button[aria-current=true]{color:var(--red);font-weight:600}
+/* Vender destacado en el centro */
+nav.tabs button[data-tab=vender]{color:var(--red);font-weight:700;justify-content:flex-end;padding-bottom:8px}
+nav.tabs button[data-tab=vender]::before{width:58px;height:58px;margin-top:-30px;border-radius:50%;-webkit-mask:none;mask:none;background:var(--red) url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'white'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'9'%20cy%3D'20'%20r%3D'1.5'%2F%3E%3Ccircle%20cx%3D'18'%20cy%3D'20'%20r%3D'1.5'%2F%3E%3Cpath%20d%3D'M2%203h3l2.5%2012h11l2-8H6.2'%2F%3E%3C%2Fsvg%3E") center/28px no-repeat;box-shadow:0 4px 12px color-mix(in srgb,var(--red) 45%,transparent);border:4px solid var(--card)}
+.cobrar-bar{border-radius:12px;background:var(--red);color:#fff}
+.cobrar-bar .btn{background:#fff;color:var(--red)}
+.dp .ck{border-color:light-dark(#cfcfcf,#555)}
+.toast{border-radius:8px}
+</style>
 </head>
 <body>
 <div id="app"><header class="awn"><div class="top"><div class="brand">Mostrador</div></div></header><main><p class="hint">Cargando…</p></main></div>
@@ -394,7 +442,7 @@ function vender(){
   <div class="drop hide" id="drop">${S.productos.map(p=>`<button class="dr" data-add="${p.id}" data-n="${esc(norm(p.nombre))}"><span>${esc(p.nombre)}</span><span class="drr"><b class="num">${fmt(p.precio)}${p.unidad==='kg'?'/kg':''}</b><i class="plus">+</i></span></button>`).join('')}<button class="dr hide" id="qa-go" style="color:var(--red)"></button></div>
   <div class="hide" id="qa"><div class="row2"><div><label for="qa-p">Precio de venta</label><input id="qa-p" inputmode="numeric"></div>${S.rol==='dueno'?'<div><label for="qa-c">Costo (opcional)</label><input id="qa-c" inputmode="numeric"></div>':''}</div><button class="btn sm" id="qa-ok" style="margin:8px 0 12px">Guardar y sumar al ticket</button></div>
   <div id="tiles"><button class="btn sec suelto-b" id="t-suelto">+ Monto suelto (sin producto)</button></div>
-  <details id="kd" ${S.kd?'open':''}><summary>Monto suelto (sin producto)</summary>
+  <details id="kd" open><summary>Monto suelto (sin producto)</summary>
   <div class="disp" style="margin-top:10px"><span class="m">Monto</span><span class="amt" id="amt">${fmt(S.entry)}</span></div>
   <div class="keys">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k=>`<button class="k" data-key="${k}">${k}</button>`).join('')}</div>
   <button class="btn sec" id="addm" style="margin-top:8px">Agregar al ticket</button></details>
@@ -742,7 +790,7 @@ function irATab(k,pt,dir){
 function principal(){
   const d=S.rol==='dueno';
   const pv=tiene('proveedores');
-  const tabs=d?[['vender','Vender'],['caja','Caja'],tiene('productos')&&['productos','Productos'],['cuentas',pv?'Cuentas':'Fiado'],tiene('resumen')&&['resumen','Resumen']].filter(Boolean):[['vender','Vender'],['caja','Caja'],['cuentas','Fiado'],tiene('productos')&&['productos','Precios']].filter(Boolean);
+  const tabs=d?[['caja','Caja'],tiene('productos')&&['productos','Productos'],['vender','Vender'],['cuentas',pv?'Cuentas':'Fiado'],tiene('resumen')&&['resumen','Resumen']].filter(Boolean):[['caja','Caja'],['vender','Vender'],['cuentas','Fiado'],tiene('productos')&&['productos','Precios']].filter(Boolean);
   const topt=d?[['vender','Ventas'],['caja','Caja'],tiene('productos')&&['productos','Productos'],['cuentas',pv?'Fiado y proveedores':'Fiado'],tiene('resumen')&&['resumen','Resumen'],['equipo','Equipo y ajustes']].filter(Boolean):tabs;
   if(!topt.some(t=>t[0]===S.tab)&&!(S.tab==='resumen'&&S.inf&&d))S.tab='vender';
   tabsOrden=tabs.map(t=>t[0]);
@@ -1026,7 +1074,7 @@ app.addEventListener('click',async e=>{
   if(d.pt){S.ptab=d.pt;S.counting=false;S.open='';if(d.pt==='stock')await cargarStock();render();return}
   /* ticket */
   if(d.key){S.entry=d.key==='⌫'?Math.floor(S.entry/10):Math.min(S.entry*(d.key==='00'?100:10)+(d.key==='00'?0:+d.key),99999999);upAmt();return}
-  if(b.id==='addm'){if(!S.entry)return;S.ticket.push({pid:null,nombre:'Varios',precio:S.entry,unidad:'u',cant:1});S.entry=0;S.kd=false;render(true);const k=document.getElementById('kd');if(k)k.open=false;return}
+  if(b.id==='addm'){if(!S.entry)return;S.ticket.push({pid:null,nombre:'Varios',precio:S.entry,unidad:'u',cant:1});S.entry=0;render(true);return}
   if(d.add){const p=S.productos.find(x=>x.id===d.add);addTicket(p,p.unidad==='kg'?null:1);S.q='';render(true);document.getElementById('q').blur();focoPeso();return}
   if(d.inc!=null){const l=S.ticket[+d.inc];l.cant=Math.round((l.cant+(l.unidad==='kg'?0.1:1))*1000)/1000;render(true);return}
   if(d.gr){const [i,g]=d.gr.split(':');S.ticket[+i].cant=+g/1000;render(true);return}
@@ -1229,6 +1277,25 @@ window.addEventListener('offline',()=>{toast('Sin internet: podés seguir vendie
 setInterval(()=>{if(S.neg&&leerCola().length)sincronizar()},20000);
 }
 
+</script>
+<style id="simpstyle">.quitar{display:none!important}main .hint{display:none}</style>
+<script id="simplificar">
+/* Saca cuadros repetidos o poco útiles */
+(function(){
+ function simp(){
+  var cur=document.querySelector('nav.tabs button[aria-current=true]');var tab=cur?cur.getAttribute('data-tab'):'';
+  document.querySelectorAll('main .card').forEach(function(c){
+   if(c.parentElement.closest('.card'))return;
+   var hh=c.querySelector('h2,h3');var h=hh?hh.innerText.trim():'';var t=c.innerText.trim();
+   var q=['Tu día','Panel en vivo','Mes a mes'].indexOf(h)>=0||(h==='Ventas de hoy'&&tab!=='vender')||/^Cargar (compras, gastos y merma|clientes) desde Excel$/.test(t);
+   c.classList.toggle('quitar',q);
+  });
+  document.querySelectorAll('main label').forEach(function(l){if(l.innerText.trim()==='Nota (opcional)'){l.classList.add('quitar');var i=document.getElementById(l.htmlFor)||l.nextElementSibling;if(i)i.classList.add('quitar')}});
+ }
+ var mo=new MutationObserver(function(){mo.disconnect();simp();mo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current']})});
+ mo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current']});
+ simp();
+})();
 </script>
 </body>
 </html>
