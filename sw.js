@@ -1,6 +1,6 @@
 // Mostrador · permite instalar la app y abrirla sin internet.
 // Si cambiás este archivo, subí el número de versión.
-const VERSION = 'mostrador-v1';
+const VERSION = 'mostrador-v2';
 const BASE = [
   './', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'
@@ -26,7 +26,7 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const cache = await caches.open(VERSION);
       try {
-        const res = await Promise.race([fetch(req), new Promise((_, rej) => setTimeout(() => rej('lento'), 5000))]);
+        const res = await Promise.race([fetch(req, { cache: 'no-store' }), new Promise((_, rej) => setTimeout(() => rej('lento'), 8000))]);
         if (res && res.ok) cache.put('./', res.clone());
         return res;
       } catch (err) {
