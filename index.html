@@ -1303,5 +1303,42 @@ setInterval(()=>{if(S.neg&&leerCola().length)sincronizar()},20000);
  simp();
 })();
 </script>
+<style id="legstyle">
+/* ===== Legibilidad ===== */
+:root{--mute:light-dark(#5a5a5a,#b8b8b8);--fi:light-dark(#9a6400,#f2b632)}
+body{line-height:1.45}
+.m{font-size:14.5px;line-height:1.4}
+main label{font-size:15px;color:light-dark(#3d3d3d,#d6d6d6);font-weight:500}
+h2{font-size:21px;font-weight:700}
+h3{font-size:17px;font-weight:700}
+.num,.amt,.big,.bal{font-weight:700}
+.kv{padding:8px 0;align-items:flex-start;gap:12px}
+.kv>:first-child{flex:1 1 auto}
+.kv>:last-child{flex:0 0 auto;text-align:right}
+.list li{padding:14px 0}
+input,select{font-size:17px;min-height:50px}
+nav.tabs button{font-size:12px;font-weight:600}
+summary{font-size:16px}
+.x{font-size:15px}
+.tag{font-size:13px}
+.sub{font-size:15px;opacity:1}
+/* Encabezado más limpio */
+.who{display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-size:15px}
+.who-n{font-weight:600}
+.who-b{display:flex;gap:6px}
+.who-b button{background:rgba(255,255,255,.2)!important;border-radius:999px;padding:5px 12px!important;margin:0!important;font-size:13px!important}
+/* Selectores tipo pestaña, en un recuadro blanco */
+main>.seg,main>.seg3{background:var(--card);padding:5px;border-radius:999px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);gap:4px}
+main>.seg .mb,main>.seg3 .mb{border:0;background:transparent;min-height:42px;font-weight:600;color:var(--mute)}
+main>.seg .mb[aria-pressed=true],main>.seg3 .mb[aria-pressed=true]{background:var(--red);color:#fff}
+</style>
+<script id="encabezado">
+/* Encabezado: nombre del negocio arriba y Ajustes / Salir como botoncitos */
+(function(){
+ function arreglar(){var w=document.querySelector('.who');if(!w||w.dataset.ok)return;var t=w.firstChild&&w.firstChild.nodeType===3?w.firstChild.textContent.trim():'';var bs=[].slice.call(w.querySelectorAll('button'));w.innerHTML='';var n=document.createElement('div');n.className='who-n';n.textContent=t;w.appendChild(n);var r=document.createElement('div');r.className='who-b';bs.forEach(function(b){r.appendChild(b)});w.appendChild(r);w.dataset.ok='1'}
+ var mo=new MutationObserver(function(){mo.disconnect();arreglar();mo.observe(document.body,{childList:true,subtree:true})});
+ mo.observe(document.body,{childList:true,subtree:true});arreglar();
+})();
+</script>
 </body>
 </html>
